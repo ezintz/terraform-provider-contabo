@@ -11,7 +11,6 @@ cancelInstance
 checkSetNewHost
 confirmDomainTransferOut
 createAssignment
-createCustomImage
 createDnsZone
 createDnsZoneRecord
 createFirewall
@@ -21,17 +20,14 @@ createObjectStorage
 createPrivateNetwork
 createPtrRecord
 createRole
-createSnapshot
 createUser
 deleteAssignment
 deleteDnsZone
 deleteDnsZoneRecord
 deleteFirewall
-deleteImage
 deletePrivateNetwork
 deletePtrRecord
 deleteRole
-deleteSnapshot
 deleteUser
 generateClientSecret
 generateSsoToken
@@ -75,7 +71,6 @@ retrieveApiPermissionsList
 retrieveAssignment
 retrieveAssignmentList
 retrieveAvailableInstanceProducts
-retrieveCustomImagesStats
 retrieveDataCenterList
 retrieveDnsZone
 retrieveDnsZoneRecordsList
@@ -84,8 +79,6 @@ retrieveDomain
 retrieveFirewall
 retrieveFirewallList
 retrieveHandle
-retrieveImage
-retrieveImageList
 retrieveInstance
 retrieveInstancesList
 retrieveObjectStorage
@@ -98,8 +91,6 @@ retrievePtrRecord
 retrievePtrRecordsList
 retrieveRole
 retrieveRoleList
-retrieveSnapshot
-retrieveSnapshotList
 retrieveUser
 retrieveUserClient
 retrieveUserIsPasswordSet
@@ -108,7 +99,6 @@ retrieveVip
 retrieveVipList
 revokeCancelDomain
 revokeDomainTransferOut
-rollbackSnapshot
 setDefaultHandle
 setDnsSecKeys
 shutdown
@@ -125,11 +115,9 @@ unassignIp
 updateDnsZoneRecord
 updateDomain
 updateHandle
-updateImage
 updateObjectStorage
 updatePtrRecord
 updateRole
-updateSnapshot
 updateUser
 upgradeInstance
 upgradeObjectStorage

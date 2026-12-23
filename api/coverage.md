@@ -100,12 +100,12 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Images
 
-- `GET /v1/compute/images` (retrieveImageList): **not yet used**
-- `POST /v1/compute/images` (createCustomImage): **not yet used**
-- `GET /v1/compute/images/stats` (retrieveCustomImagesStats): **not yet used**
-- `DELETE /v1/compute/images/{imageId}` (deleteImage): **not yet used**
-- `GET /v1/compute/images/{imageId}` (retrieveImage): **not yet used**
-- `PATCH /v1/compute/images/{imageId}` (updateImage): **not yet used**
+- `GET /v1/compute/images` (retrieveImageList): `image_data_source`
+- `POST /v1/compute/images` (createCustomImage): `image_resource`
+- `GET /v1/compute/images/stats` (retrieveCustomImagesStats): `image_stats_data_source`
+- `DELETE /v1/compute/images/{imageId}` (deleteImage): `image_resource`
+- `GET /v1/compute/images/{imageId}` (retrieveImage): `image`
+- `PATCH /v1/compute/images/{imageId}` (updateImage): `image_resource`
 
 ## Images Audits
 
@@ -204,12 +204,12 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Snapshots
 
-- `GET /v1/compute/instances/{instanceId}/snapshots` (retrieveSnapshotList): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/snapshots` (createSnapshot): **not yet used**
-- `DELETE /v1/compute/instances/{instanceId}/snapshots/{snapshotId}` (deleteSnapshot): **not yet used**
-- `GET /v1/compute/instances/{instanceId}/snapshots/{snapshotId}` (retrieveSnapshot): **not yet used**
-- `PATCH /v1/compute/instances/{instanceId}/snapshots/{snapshotId}` (updateSnapshot): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/snapshots/{snapshotId}/rollback` (rollbackSnapshot): **not yet used**
+- `GET /v1/compute/instances/{instanceId}/snapshots` (retrieveSnapshotList): `snapshot_data_source`
+- `POST /v1/compute/instances/{instanceId}/snapshots` (createSnapshot): `snapshot_resource`
+- `DELETE /v1/compute/instances/{instanceId}/snapshots/{snapshotId}` (deleteSnapshot): `snapshot_resource`
+- `GET /v1/compute/instances/{instanceId}/snapshots/{snapshotId}` (retrieveSnapshot): `snapshot`
+- `PATCH /v1/compute/instances/{instanceId}/snapshots/{snapshotId}` (updateSnapshot): `snapshot_resource`
+- `POST /v1/compute/instances/{instanceId}/snapshots/{snapshotId}/rollback` (rollbackSnapshot): `snapshot_rollback_resource`
 
 ## Snapshots Audits
 
@@ -281,4 +281,4 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-27 of 163 operations are used.
+39 of 163 operations are used.
