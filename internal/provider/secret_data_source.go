@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -14,17 +15,24 @@ import (
 
 // secretAttributes describes a secret that is only read. idGiven is true
 // where the reader names the secret by its id.
-func secretAttributes(idGiven bool) map[string]schema.Attribute {
-	return map[string]schema.Attribute{
+// secretAttributes are those of one secret (one is true) or of an entry in
+// the list, which has no value.
+func secretAttributes(one bool) map[string]schema.Attribute {
+	idGiven := one
+	attributes := map[string]schema.Attribute{
 		"id":          schema.Int64Attribute{Required: idGiven, Computed: !idGiven, MarkdownDescription: "Number Contabo gave the secret."},
 		"name":        schema.StringAttribute{Computed: true, MarkdownDescription: "Name of the secret."},
 		"type":        schema.StringAttribute{Computed: true, MarkdownDescription: "`password` or `ssh`."},
 		"value":       schema.StringAttribute{Computed: true, Sensitive: true, MarkdownDescription: "The password or public SSH key, as Contabo returns it."},
 		"created_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When the secret was created."},
-		"updated_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When the secret was last changed."},
+		"updated_at":  schema.StringAttribute{Computed: true, MarkdownDescription: "When the secret was last changed. Not set for a secret that never was."},
 		"tenant_id":   schema.StringAttribute{Computed: true, MarkdownDescription: "Contabo's branch the account belongs to, for example `DE`."},
 		"customer_id": schema.StringAttribute{Computed: true, MarkdownDescription: "Customer number of the account."},
 	}
+	if !one {
+		delete(attributes, "value")
+	}
+	return attributes
 }
 
 type secretDataSource struct{ dataSourceClient }
@@ -68,7 +76,7 @@ func newSecretsDataSource() datasource.DataSource { return &secretsDataSource{} 
 type secretsModel struct {
 	Name    types.String   `tfsdk:"name"`
 	Type    types.String   `tfsdk:"type"`
-	Secrets []secretFields `tfsdk:"secrets"`
+	Secrets []secretListed `tfsdk:"secrets"`
 }
 
 func (d *secretsDataSource) Metadata(_ context.Context, _ datasource.MetadataRequest, resp *datasource.MetadataResponse) {
@@ -78,7 +86,8 @@ func (d *secretsDataSource) Metadata(_ context.Context, _ datasource.MetadataReq
 func (d *secretsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "All secrets (passwords and public SSH keys kept at Contabo) of the account, or " +
-			"those that match a name or type.",
+			"those that match a name or type. Contabo leaves the values out of this list; the data source " +
+			"`contabo_secret` returns the value of one secret.",
 		Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
 				Optional:            true,
@@ -126,9 +135,17 @@ func (d *secretsDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
-	state.Secrets = make([]secretFields, 0, len(secrets))
+	state.Secrets = make([]secretListed, 0, len(secrets))
 	for _, secret := range secrets {
-		state.Secrets = append(state.Secrets, secretFromAPI(secret))
+		state.Secrets = append(state.Secrets, secretListed{
+			ID:         types.Int64Value(int64(secret.SecretId)),
+			Name:       types.StringValue(secret.Name),
+			Type:       types.StringValue(string(secret.Type)),
+			CreatedAt:  types.StringValue(secret.CreatedAt.Format(time.RFC3339)),
+			UpdatedAt:  secretChanged(secret),
+			TenantID:   types.StringValue(secret.TenantId),
+			CustomerID: types.StringValue(secret.CustomerId),
+		})
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

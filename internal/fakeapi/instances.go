@@ -183,7 +183,7 @@ func (s *Server) instanceRoutes() {
 		difference := float64(4.02)
 		confirmations := []string{"ip_change"}
 		writeJSON(w, http.StatusOK, wrapped(r, contabo.InstanceProduct{
-			InstanceId: i.InstanceId, ProductId: "V154", Name: "Cloud VPS 6", Category: contabo.InstanceProductCategorySsd,
+			InstanceId: strconv.FormatInt(i.InstanceId, 10), ProductId: "V154", Name: "Cloud VPS 6", Category: "ssd",
 			TenantId: tenantID, CustomerId: customerID, RamSizeGb: 12, DiskSizeGb: 200, CpuCores: 6, NetSpeed: 300,
 			Snapshots: 2, VsPrice: 4.99, OfferId: &offer, LiveMigrationAvailable: &yes,
 			PriceDifferenceWithoutStorageExtension: &difference, RequiredConfirmations: &confirmations,

@@ -49,4 +49,7 @@ func TestDayIsWrittenAsADay(t *testing.T) {
 	if text, _ := day.MarshalText(); string(text) != "2026-12-01" {
 		t.Errorf("in a query: %s", text)
 	}
+	if text, _ := json.Marshal(Day{}); string(text) != "null" {
+		t.Errorf("no day in a body: %s", text)
+	}
 }

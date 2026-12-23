@@ -32,5 +32,5 @@ data "contabo_secret" "laptop" {
 - `name` (String) Name of the secret.
 - `tenant_id` (String) Contabo's branch the account belongs to, for example `DE`.
 - `type` (String) `password` or `ssh`.
-- `updated_at` (String) When the secret was last changed.
+- `updated_at` (String) When the secret was last changed. Not set for a secret that never was.
 - `value` (String, Sensitive) The password or public SSH key, as Contabo returns it.

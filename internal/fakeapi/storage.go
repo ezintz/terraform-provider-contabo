@@ -157,9 +157,8 @@ func (s *Server) newObjectStorage(name, region string, spaceTB float64) *ObjectS
 		AutoScaling: contabo.AutoScalingTypeResponse{State: contabo.AutoScalingTypeResponseStateDisabled},
 		Status:      contabo.ObjectStorageResponseStatusREADY,
 		CreatedDate: now, S3TenantId: strings.ReplaceAll(id, "-", ""), TenantId: tenantID, CustomerId: customerID,
-		// The description demands a date also for a storage that is not
-		// cancelled. The zero CancelDate goes out as 0001-01-01, the only
-		// value it allows that cannot be mistaken for a real one.
+		// CancelDate stays empty and goes out as null, as Contabo sends it
+		// for a storage nobody has cancelled.
 	}}
 	for _, center := range s.storage.centers {
 		if center.RegionSlug == region {

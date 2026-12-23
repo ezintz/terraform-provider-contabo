@@ -62,7 +62,7 @@ func instanceProductFromAPI(p contabo.InstanceProduct) instanceProductModel {
 	}
 	return instanceProductModel{
 		ProductID: types.StringValue(p.ProductId), Name: types.StringValue(p.Name),
-		FrontendName: types.StringPointerValue(p.FrontendName), Category: types.StringValue(string(p.Category)),
+		FrontendName: types.StringPointerValue(p.FrontendName), Category: types.StringValue(p.Category),
 		OfferID: types.Int64PointerValue(p.OfferId), Current: types.BoolValue(p.Current),
 		RAMSizeGB: types.Float64PointerValue(&p.RamSizeGb), DiskSizeGB: types.Float64PointerValue(&p.DiskSizeGb),
 		CPUCores: types.Int64Value(p.CpuCores), NetSpeed: types.Int64Value(p.NetSpeed), Snapshots: types.Int64Value(p.Snapshots),

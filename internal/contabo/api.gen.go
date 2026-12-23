@@ -1378,33 +1378,6 @@ func (e ImageResponseTenantId) Valid() bool {
 	}
 }
 
-// Defines values for InstanceProductCategory.
-const (
-	InstanceProductCategoryHdd         InstanceProductCategory = "hdd"
-	InstanceProductCategoryNvme        InstanceProductCategory = "nvme"
-	InstanceProductCategoryPerformance InstanceProductCategory = "performance"
-	InstanceProductCategorySsd         InstanceProductCategory = "ssd"
-	InstanceProductCategoryVds         InstanceProductCategory = "vds"
-)
-
-// Valid indicates whether the value is a known member of the InstanceProductCategory enum.
-func (e InstanceProductCategory) Valid() bool {
-	switch e {
-	case InstanceProductCategoryHdd:
-		return true
-	case InstanceProductCategoryNvme:
-		return true
-	case InstanceProductCategoryPerformance:
-		return true
-	case InstanceProductCategorySsd:
-		return true
-	case InstanceProductCategoryVds:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for InstanceProductLiveMigrationDisabledReason.
 const (
 	AdditionalSsd          InstanceProductLiveMigrationDisabledReason = "additional_ssd"
@@ -2449,27 +2422,6 @@ func (e VipResponseType) Valid() bool {
 	}
 }
 
-// Defines values for ZoneAuditResponseDataAction.
-const (
-	ZoneAuditResponseDataActionCREATED ZoneAuditResponseDataAction = "CREATED"
-	ZoneAuditResponseDataActionDELETED ZoneAuditResponseDataAction = "DELETED"
-	ZoneAuditResponseDataActionUPDATED ZoneAuditResponseDataAction = "UPDATED"
-)
-
-// Valid indicates whether the value is a known member of the ZoneAuditResponseDataAction enum.
-func (e ZoneAuditResponseDataAction) Valid() bool {
-	switch e {
-	case ZoneAuditResponseDataActionCREATED:
-		return true
-	case ZoneAuditResponseDataActionDELETED:
-		return true
-	case ZoneAuditResponseDataActionUPDATED:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for InstanceStatus.
 const (
 	InstanceStatusError                InstanceStatus = "error"
@@ -3215,7 +3167,7 @@ type AutoScalingTypeRequestState string
 // AutoScalingTypeResponse defines model for AutoScalingTypeResponse.
 type AutoScalingTypeResponse struct {
 	// ErrorMessage Error message
-	ErrorMessage *string `json:"errorMessage,omitempty"`
+	ErrorMessage *string `json:"errorMessage"`
 
 	// SizeLimitTB Autoscaling size limit for the current object storage.
 	//
@@ -5803,7 +5755,7 @@ type FirewallAuditResponse struct {
 	// Changes List of actual changes.
 	//
 	// Example: {"new":{"name":"test1"},"prev":{"name":"test"}}
-	Changes *map[string]any `json:"changes,omitempty"`
+	Changes *map[string]any `json:"changes"`
 
 	// CustomerId Customer number
 	//
@@ -6545,7 +6497,7 @@ type ImageResponse struct {
 	// Gpu Flag indicating that image can be used for GPU product.
 	//
 	// Example: true
-	Gpu bool `json:"gpu"`
+	Gpu bool `json:"gpu,omitempty"`
 
 	// ImageId Image's id
 	//
@@ -6701,7 +6653,7 @@ type InstanceProduct struct {
 	// Category Instance's category depending on Product Id
 	//
 	// Example: ssd
-	Category InstanceProductCategory `json:"category"`
+	Category string `json:"category"`
 
 	// CpuCores CPU core count
 	//
@@ -6751,7 +6703,7 @@ type InstanceProduct struct {
 	// InstanceId Instance ID
 	//
 	// Example: 100
-	InstanceId int64 `json:"instanceId"`
+	InstanceId string `json:"instanceId"`
 
 	// LiveMigrationAvailable The upgrade can be performed while keeping the existing data (`migration` provisioning type)
 	//
@@ -6853,11 +6805,6 @@ type InstanceProduct struct {
 	// Example: 0
 	WindowsPrice float64 `json:"windowsPrice"`
 }
-
-// InstanceProductCategory Instance's category depending on Product Id
-//
-// Example: ssd
-type InstanceProductCategory string
 
 // InstanceProductLiveMigrationDisabledReason Reason why the existing data cannot be kept for this offer. Not set when it can be kept.
 //
@@ -7058,7 +7005,7 @@ type InstanceResponse struct {
 	// SshKeys Array of `secretId`s of public SSH keys for logging into as `defaultUser` with administrator/root privileges. Applies to Linux/BSD systems. Please refer to Secrets Management API.
 	//
 	// Example: [123,125]
-	SshKeys []int64 `json:"sshKeys"`
+	SshKeys []int64 `json:"sshKeys,omitempty"`
 
 	// Status Instance's status
 	//
@@ -7196,7 +7143,7 @@ type InstanceStatusRepresentation struct {
 	// ErrorMessage More detailed error message in case of error status.
 	//
 	// Example: Failed to assign instance to firewall
-	ErrorMessage *string `json:"errorMessage,omitempty"`
+	ErrorMessage *string `json:"errorMessage"`
 
 	// InstanceId Instance id which is assigned to the firewall.
 	//
@@ -7776,7 +7723,7 @@ type ListImageResponseData struct {
 	// Gpu Flag indicating that image can be used for GPU product.
 	//
 	// Example: true
-	Gpu bool `json:"gpu"`
+	Gpu bool `json:"gpu,omitempty"`
 
 	// ImageId Image's id
 	//
@@ -8006,7 +7953,7 @@ type ListInstancesResponseData struct {
 	// SshKeys Array of `secretId`s of public SSH keys for logging into as `defaultUser` with administrator/root privileges. Applies to Linux/BSD systems. Please refer to Secrets Management API.
 	//
 	// Example: [123,125]
-	SshKeys []int64 `json:"sshKeys"`
+	SshKeys []int64 `json:"sshKeys,omitempty"`
 
 	// Status Instance's status
 	//
@@ -8754,7 +8701,7 @@ type PrivateNetworkAuditResponse struct {
 	// Changes List of actual changes.
 	//
 	// Example: {"new":{"name":"test1"},"prev":{"name":"test"}}
-	Changes *map[string]any `json:"changes,omitempty"`
+	Changes *map[string]any `json:"changes"`
 
 	// CustomerId Customer number
 	//
@@ -8929,7 +8876,7 @@ type RecordAuditResponseData struct {
 	// Changes List of actual changes.
 	//
 	// Example: {"new":{"name":"example1.com"},"prev":{"name":"example.com"}}
-	Changes *map[string]any `json:"changes,omitempty"`
+	Changes *map[string]any `json:"changes"`
 
 	// CustomerId Customer ID
 	//
@@ -8939,12 +8886,12 @@ type RecordAuditResponseData struct {
 	// Id The ID of the audit entry.
 	//
 	// Example: 12345
-	Id int64 `json:"id"`
+	Id int64 `json:"id,omitempty"`
 
 	// RecordId The identifier of the Zone recordd
 	//
 	// Example: 12345
-	RecordId int64 `json:"recordId"`
+	RecordId int64 `json:"recordId,omitempty"`
 
 	// RequestId The requestId of the API call which led to the change.
 	//
@@ -8959,7 +8906,7 @@ type RecordAuditResponseData struct {
 	// Timestamp When the change took place.
 	//
 	// Example: 2021-03-30T11:35:06.177Z
-	Timestamp time.Time `json:"timestamp"`
+	Timestamp time.Time `json:"timestamp,omitempty"`
 
 	// TraceId The traceId of the API call which led to the change.
 	//
@@ -9352,7 +9299,7 @@ type SecretResponse struct {
 	// Value The value of the secret. This will be available only when retrieving a single secret
 	//
 	// Example: password
-	Value string `json:"value"`
+	Value string `json:"value,omitempty"`
 }
 
 // SecretResponseType The type of the secret. This will be available only when retrieving secrets
@@ -10453,7 +10400,7 @@ type ZoneAuditResponseData struct {
 	// Action Type of the action.
 	//
 	// Example: CREATED
-	Action ZoneAuditResponseDataAction `json:"action"`
+	Action string `json:"action"`
 
 	// ChangedBy Id of user who performed the change
 	//
@@ -10473,7 +10420,7 @@ type ZoneAuditResponseData struct {
 	// Id The ID of the audit entry.
 	//
 	// Example: 12345
-	Id int64 `json:"id"`
+	Id int64 `json:"id,omitempty"`
 
 	// Name DNS Zone name
 	//
@@ -10493,7 +10440,7 @@ type ZoneAuditResponseData struct {
 	// Timestamp When the change took place.
 	//
 	// Example: 2021-03-30T11:35:06.177Z
-	Timestamp time.Time `json:"timestamp"`
+	Timestamp time.Time `json:"timestamp,omitempty"`
 
 	// TraceId The traceId of the API call which led to the change.
 	//
@@ -10505,11 +10452,6 @@ type ZoneAuditResponseData struct {
 	// Example: John.Doe
 	Username string `json:"username"`
 }
-
-// ZoneAuditResponseDataAction Type of the action.
-//
-// Example: CREATED
-type ZoneAuditResponseDataAction string
 
 // InstanceStatus Instance's status
 type InstanceStatus string

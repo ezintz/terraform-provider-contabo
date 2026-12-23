@@ -3,12 +3,12 @@
 page_title: "contabo_secrets Data Source - Contabo"
 subcategory: ""
 description: |-
-  All secrets (passwords and public SSH keys kept at Contabo) of the account, or those that match a name or type.
+  All secrets (passwords and public SSH keys kept at Contabo) of the account, or those that match a name or type. Contabo leaves the values out of this list; the data source contabo_secret returns the value of one secret.
 ---
 
 # contabo_secrets (Data Source)
 
-All secrets (passwords and public SSH keys kept at Contabo) of the account, or those that match a name or type.
+All secrets (passwords and public SSH keys kept at Contabo) of the account, or those that match a name or type. Contabo leaves the values out of this list; the data source `contabo_secret` returns the value of one secret.
 
 ## Example Usage
 
@@ -47,5 +47,4 @@ Read-Only:
 - `name` (String) Name of the secret.
 - `tenant_id` (String) Contabo's branch the account belongs to, for example `DE`.
 - `type` (String) `password` or `ssh`.
-- `updated_at` (String) When the secret was last changed.
-- `value` (String, Sensitive) The password or public SSH key, as Contabo returns it.
+- `updated_at` (String) When the secret was last changed. Not set for a secret that never was.

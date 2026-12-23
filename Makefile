@@ -15,9 +15,12 @@ test:
 lint:
 	golangci-lint run
 
-# Rewrites the client from the stored API description.
+# Rewrites the client from the stored API description, corrected where the
+# real API was seen to answer differently (api/corrections.go).
 generate:
-	go run $(OAPI_CODEGEN) -config api/oapi-codegen.yaml api/contabo-v1.yaml
+	corrected=$$(mktemp -d) && trap 'rm -rf "$$corrected"' EXIT && \
+	go run ./internal/tools/corrected > "$$corrected/contabo-v1.yaml" && \
+	go run $(OAPI_CODEGEN) -config api/oapi-codegen.yaml "$$corrected/contabo-v1.yaml"
 
 # Rewrites api/coverage.md, the list of which object calls which operation.
 coverage:

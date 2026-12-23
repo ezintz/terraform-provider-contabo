@@ -31,7 +31,7 @@ func secretFromAPI(secret contabo.SecretResponse) secretFields {
 		Type:       types.StringValue(string(secret.Type)),
 		Value:      types.StringValue(secret.Value),
 		CreatedAt:  types.StringValue(secret.CreatedAt.Format(time.RFC3339)),
-		UpdatedAt:  types.StringValue(secret.UpdatedAt.Format(time.RFC3339)),
+		UpdatedAt:  secretChanged(secret),
 		TenantID:   types.StringValue(secret.TenantId),
 		CustomerID: types.StringValue(secret.CustomerId),
 	}
@@ -47,4 +47,24 @@ func readSecret(ctx context.Context, client *contabo.ClientWithResponses, id int
 		return secretFields{}, err
 	}
 	return secretFromAPI(secret), nil
+}
+
+// secretChanged is null for a secret that was never changed: Contabo sends
+// null then, which the client reads as the zero time.
+func secretChanged(secret contabo.SecretResponse) types.String {
+	if secret.UpdatedAt.IsZero() {
+		return types.StringNull()
+	}
+	return types.StringValue(secret.UpdatedAt.Format(time.RFC3339))
+}
+
+// secretListed is a secret as the list returns it: without its value.
+type secretListed struct {
+	ID         types.Int64  `tfsdk:"id"`
+	Name       types.String `tfsdk:"name"`
+	Type       types.String `tfsdk:"type"`
+	CreatedAt  types.String `tfsdk:"created_at"`
+	UpdatedAt  types.String `tfsdk:"updated_at"`
+	TenantID   types.String `tfsdk:"tenant_id"`
+	CustomerID types.String `tfsdk:"customer_id"`
 }

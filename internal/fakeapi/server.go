@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -88,7 +89,12 @@ var (
 // package.
 func loadDescription() (*openapi3.T, error) {
 	descriptionOnce.Do(func() {
-		doc, err := openapi3.NewLoader().LoadFromData(api.Description)
+		corrected, err := api.Corrected()
+		if err != nil {
+			descriptionErr = err
+			return
+		}
+		doc, err := openapi3.NewLoader().LoadFromData(corrected)
 		if err != nil {
 			descriptionErr = err
 			return
@@ -96,17 +102,6 @@ func loadDescription() (*openapi3.T, error) {
 		// The description names https://api.contabo.com as the only server,
 		// and the router would refuse requests sent to a test address.
 		doc.Servers = nil
-		// Contabo gives the cancel date of a server the pattern "yyyy-mm-dd",
-		// which as a regular expression matches only those letters, and the
-		// format "date", which only a real date meets. No answer can meet
-		// both, so the pattern is dropped; the format is still checked.
-		for _, schema := range doc.Components.Schemas {
-			for _, property := range schema.Value.Properties {
-				if property.Value.Pattern == "yyyy-mm-dd" {
-					property.Value.Pattern = ""
-				}
-			}
-		}
 		description = doc
 	})
 	return description, descriptionErr
@@ -175,6 +170,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.t.Errorf("fake Contabo: %s %s is not in the API description: %v", r.Method, r.URL.Path, err)
 		writeError(w, http.StatusNotFound, "no such endpoint")
+		return
+	}
+	// The description calls this header optional. Contabo refuses the
+	// troubleshooting calls without it, in these words.
+	if strings.HasPrefix(r.URL.Path, "/v1/troubleshooting/") && r.Header.Get("x-trace-id") == "" {
+		writeError(w, http.StatusBadRequest, "Request has no traceId header, please provide it")
 		return
 	}
 	body, _ := io.ReadAll(r.Body)

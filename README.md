@@ -94,10 +94,13 @@ Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
     make coverage    # rewrite api/coverage.md
     make docs        # rewrite docs/ from the schema and examples/
     make update-api  # fetch Contabo's current API description and regenerate
+    go run ./internal/tools/livecheck   # read a real account and report where Contabo's answers differ from its description
 
 How the pieces fit:
 
 - `api/contabo-v1.yaml` is Contabo's own description of its API, stored unchanged.
+  `api/corrections.go` lists where the real API was seen to answer differently;
+  the client and the tests use the description with those corrections applied.
 - `internal/contabo` is the client. `api.gen.go` is generated from the
   description; `client.go` adds what the description cannot say: the login, a
   request id per call, and which failed calls are safe to repeat (a refused

@@ -87,6 +87,7 @@ func New(o Options) (*ClientWithResponses, error) {
 		http:        o.HTTPClient,
 		maxAttempts: o.MaxAttempts,
 		wait:        o.Wait,
+		traceID:     uuid.NewString(),
 	}
 	if t.tokenURL == "" {
 		t.tokenURL = DefaultTokenURL
@@ -114,6 +115,10 @@ type transport struct {
 	http        *http.Client
 	maxAttempts int
 	wait        func(context.Context, time.Duration) error
+	// traceID groups all calls of this client. Contabo's description calls
+	// the header optional, but the troubleshooting calls are refused without
+	// it ("Request has no traceId header").
+	traceID string
 
 	// mu is held for the whole login, so that calls running side by side wait
 	// for one login instead of each starting their own.
@@ -144,6 +149,9 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 			return nil, err
 		}
 		try.Header.Set("x-request-id", requestID)
+		if try.Header.Get("x-trace-id") == "" {
+			try.Header.Set("x-trace-id", t.traceID)
+		}
 		try.Header.Set("Authorization", "Bearer "+token)
 		if t.userAgent != "" {
 			try.Header.Set("User-Agent", t.userAgent)

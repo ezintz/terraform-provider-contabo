@@ -55,6 +55,9 @@ func (s *Server) secretRoutes() {
 			if kind := query.Get("type"); kind != "" && string(one.Type) != kind {
 				continue
 			}
+			// Contabo's list leaves the values out; only reading one
+			// secret returns its value.
+			one.Value = ""
 			found = append(found, one)
 		}
 		slices.SortFunc(found, func(a, b secret) int { return int(a.SecretId - b.SecretId) })

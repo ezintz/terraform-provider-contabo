@@ -30,7 +30,7 @@ type contaboDouble struct {
 }
 
 type recorded struct {
-	method, path, requestID, authorization, body string
+	method, path, requestID, traceID, authorization, body string
 }
 
 func newDouble(t *testing.T, api http.HandlerFunc) *contaboDouble {
@@ -53,7 +53,7 @@ func newDouble(t *testing.T, api http.HandlerFunc) *contaboDouble {
 		}
 		body, _ := io.ReadAll(r.Body)
 		d.mu.Lock()
-		d.calls = append(d.calls, recorded{r.Method, r.URL.Path, r.Header.Get("x-request-id"), r.Header.Get("Authorization"), string(body)})
+		d.calls = append(d.calls, recorded{r.Method, r.URL.Path, r.Header.Get("x-request-id"), r.Header.Get("x-trace-id"), r.Header.Get("Authorization"), string(body)})
 		d.mu.Unlock()
 		d.api(w, r)
 	}))
@@ -126,6 +126,9 @@ func TestLogsInOnceAndSendsWhatContaboDemands(t *testing.T) {
 			t.Errorf("x-request-id = %q, want a UUID", call.requestID)
 		}
 		ids[call.requestID] = true
+		if len(call.traceID) != 36 || call.traceID != d.calls[0].traceID {
+			t.Errorf("x-trace-id = %q, want the one UUID of this client, %q", call.traceID, d.calls[0].traceID)
+		}
 	}
 	if len(ids) != 3 {
 		t.Errorf("%d distinct request ids for three calls, want one each", len(ids))
