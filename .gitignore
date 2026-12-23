@@ -1,0 +1,10 @@
+/terraform-provider-contabo
+/dist/
+.idea/
+.DS_Store
+
+# What a tofu run in examples/ leaves behind.
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*

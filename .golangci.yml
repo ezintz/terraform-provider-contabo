@@ -1,0 +1,27 @@
+version: "2"
+linters:
+  enable:
+    - errorlint
+    - gocritic
+    - misspell
+    - unconvert
+    - unparam
+  exclusions:
+    paths:
+      - internal/contabo/api.gen.go
+    rules:
+      # A test that cannot write to its own test server or set a variable
+      # fails on the next line anyway.
+      - path: _test\.go
+        linters: [errcheck]
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/ezintz/terraform-provider-contabo
+  exclusions:
+    paths:
+      - internal/contabo/api.gen.go

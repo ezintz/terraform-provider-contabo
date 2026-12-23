@@ -1,0 +1,41 @@
+name: Watch Contabo's API description
+
+# Contabo changes its API without announcing it. Once a week this compares the
+# description it publishes with the copy the client was generated from and
+# opens an issue that lists the operations added, removed or changed.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Compare
+        id: compare
+        run: |
+          curl -fsSL -o /tmp/published.yaml https://api.contabo.com/api-v1.yaml
+          if go run ./internal/tools/apidiff api/contabo-v1.yaml /tmp/published.yaml > /tmp/changes.md; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            cat /tmp/changes.md
+          fi
+      - name: Open an issue unless one is open already
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(gh issue list --state open --search 'in:title "Contabo changed its API description"' --json number --jq '.[].number')" ]; then
+            gh issue create --title "Contabo changed its API description" --body-file /tmp/changes.md
+          fi

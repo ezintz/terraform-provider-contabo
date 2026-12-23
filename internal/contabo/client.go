@@ -1,0 +1,404 @@
+// Package contabo is the client for Contabo's HTTP API. api.gen.go holds one
+// method per operation, generated from api/contabo-v1.yaml; the rest of the
+// package is what the description cannot express: how to log in, when a failed
+// call may be repeated, and how to walk a paged list.
+package contabo
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math/rand/v2"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const (
+	DefaultBaseURL  = "https://api.contabo.com"
+	DefaultTokenURL = "https://auth.contabo.com/auth/realms/contabo/protocol/openid-connect/token"
+
+	// A token is replaced this long before Contabo says it expires, so that a
+	// call started with it does not arrive after the deadline.
+	tokenMargin = 30 * time.Second
+
+	defaultAttempts = 5
+	firstDelay      = time.Second
+	longestDelay    = 30 * time.Second
+)
+
+// Credentials are the four values from the API details page of Contabo's
+// customer panel. Password is the API password set on that page, which is not
+// the password of the panel itself.
+type Credentials struct {
+	ClientID     string
+	ClientSecret string
+	Username     string
+	Password     string
+}
+
+// Missing names the values that are empty, in the words of the panel.
+func (c Credentials) Missing() []string {
+	var missing []string
+	for _, field := range []struct{ name, value string }{
+		{"client id", c.ClientID},
+		{"client secret", c.ClientSecret},
+		{"API user", c.Username},
+		{"API password", c.Password},
+	} {
+		if field.value == "" {
+			missing = append(missing, field.name)
+		}
+	}
+	return missing
+}
+
+type Options struct {
+	Credentials Credentials
+	BaseURL     string       // DefaultBaseURL when empty
+	TokenURL    string       // DefaultTokenURL when empty
+	UserAgent   string       // sent with every call
+	HTTPClient  *http.Client // http.DefaultClient when nil
+	MaxAttempts int          // tries per call, the first included; 5 when zero
+
+	// Wait replaces the pause between tries. Tests set it to avoid sleeping.
+	Wait func(ctx context.Context, d time.Duration) error
+}
+
+// New returns the generated client on top of a transport that logs in, adds
+// the request id Contabo demands, repeats calls that are safe to repeat and
+// turns every answer that is not a success into an *APIError.
+func New(o Options) (*ClientWithResponses, error) {
+	if missing := o.Credentials.Missing(); len(missing) > 0 {
+		return nil, fmt.Errorf("contabo: no %s given", strings.Join(missing, ", "))
+	}
+	t := &transport{
+		creds:       o.Credentials,
+		tokenURL:    o.TokenURL,
+		userAgent:   o.UserAgent,
+		http:        o.HTTPClient,
+		maxAttempts: o.MaxAttempts,
+		wait:        o.Wait,
+	}
+	if t.tokenURL == "" {
+		t.tokenURL = DefaultTokenURL
+	}
+	if t.http == nil {
+		t.http = http.DefaultClient
+	}
+	if t.maxAttempts <= 0 {
+		t.maxAttempts = defaultAttempts
+	}
+	if t.wait == nil {
+		t.wait = sleep
+	}
+	base := o.BaseURL
+	if base == "" {
+		base = DefaultBaseURL
+	}
+	return NewClientWithResponses(base, WithHTTPClient(t))
+}
+
+type transport struct {
+	creds       Credentials
+	tokenURL    string
+	userAgent   string
+	http        *http.Client
+	maxAttempts int
+	wait        func(context.Context, time.Duration) error
+
+	// mu is held for the whole login, so that calls running side by side wait
+	// for one login instead of each starting their own.
+	mu      sync.Mutex
+	token   string
+	expires time.Time
+}
+
+// Do implements the generated client's HttpRequestDoer.
+func (t *transport) Do(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+
+	// One id for all tries of a call: it is what Contabo's support and the
+	// audit logs find the call by.
+	requestID := req.Header.Get("x-request-id")
+	if requestID == "" {
+		requestID = uuid.NewString()
+	}
+
+	loggedInAgain := false
+	for attempt := 1; ; attempt++ {
+		token, err := t.bearer(ctx)
+		if err != nil {
+			return nil, err
+		}
+		try, err := again(req)
+		if err != nil {
+			return nil, err
+		}
+		try.Header.Set("x-request-id", requestID)
+		try.Header.Set("Authorization", "Bearer "+token)
+		if t.userAgent != "" {
+			try.Header.Set("User-Agent", t.userAgent)
+		}
+
+		resp, err := t.http.Do(try)
+		var delay time.Duration
+		switch {
+		case err != nil:
+			// The call may or may not have reached Contabo, so only one that
+			// changes nothing when it runs twice is sent again.
+			if ctx.Err() != nil || !repeatable(req.Method) || attempt >= t.maxAttempts {
+				return nil, err
+			}
+			delay = backoff(attempt)
+
+		case resp.StatusCode < 400:
+			return resp, nil
+
+		case resp.StatusCode == http.StatusUnauthorized && !loggedInAgain:
+			// Contabo can end a session before the token's own deadline.
+			discard(resp)
+			t.forget(token)
+			loggedInAgain = true
+			attempt--
+			continue
+
+		default:
+			apiErr := readError(resp, req, requestID)
+			if !t.worthRepeating(req.Method, resp.StatusCode) || attempt >= t.maxAttempts {
+				return nil, apiErr
+			}
+			delay = retryAfter(resp.Header, backoff(attempt))
+		}
+		if err := t.wait(ctx, delay); err != nil {
+			return nil, err
+		}
+	}
+}
+
+// worthRepeating decides whether a refused call is sent again. 429 means
+// Contabo did not act on it, so any call may be repeated. 502, 503 and 504
+// leave open whether it acted, so only calls that are safe to run twice are:
+// repeating a POST could order a second server.
+func (t *transport) worthRepeating(method string, status int) bool {
+	switch status {
+	case http.StatusTooManyRequests:
+		return true
+	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return repeatable(method)
+	}
+	return false
+}
+
+func repeatable(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete:
+		return true
+	}
+	return false
+}
+
+// again copies the request with an unread body, because the first try has
+// consumed the original's.
+func again(req *http.Request) (*http.Request, error) {
+	try := req.Clone(req.Context())
+	if req.Body == nil || req.Body == http.NoBody {
+		return try, nil
+	}
+	if req.GetBody == nil {
+		return nil, errors.New("contabo: request body cannot be read a second time")
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return nil, err
+	}
+	try.Body = body
+	return try, nil
+}
+
+func backoff(attempt int) time.Duration {
+	d := firstDelay << (attempt - 1)
+	if d > longestDelay || d <= 0 {
+		d = longestDelay
+	}
+	// Up to a quarter less, so that calls refused together do not all come
+	// back at the same moment.
+	return d - time.Duration(rand.Int64N(int64(d)/4+1))
+}
+
+func retryAfter(h http.Header, fallback time.Duration) time.Duration {
+	seconds, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
+	if err != nil || seconds < 0 {
+		return fallback
+	}
+	return min(time.Duration(seconds)*time.Second, longestDelay)
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func discard(resp *http.Response) {
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+	_ = resp.Body.Close()
+}
+
+func (t *transport) bearer(ctx context.Context) (string, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.token != "" && time.Now().Before(t.expires) {
+		return t.token, nil
+	}
+	token, lifetime, err := t.login(ctx)
+	if err != nil {
+		return "", err
+	}
+	t.token = token
+	t.expires = time.Now().Add(lifetime - tokenMargin)
+	return token, nil
+}
+
+// forget drops the token unless another call has already replaced it.
+func (t *transport) forget(token string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.token == token {
+		t.token = ""
+	}
+}
+
+// login trades the credentials for a token. Contabo's login server accepts the
+// OAuth2 password grant only; it issues no long-lived API key.
+func (t *transport) login(ctx context.Context) (string, time.Duration, error) {
+	form := url.Values{
+		"grant_type":    {"password"},
+		"client_id":     {t.creds.ClientID},
+		"client_secret": {t.creds.ClientSecret},
+		"username":      {t.creds.Username},
+		"password":      {t.creds.Password},
+	}.Encode()
+
+	for attempt := 1; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.tokenURL, strings.NewReader(form))
+		if err != nil {
+			return "", 0, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if t.userAgent != "" {
+			req.Header.Set("User-Agent", t.userAgent)
+		}
+
+		resp, err := t.http.Do(req)
+		var failure error
+		delay := backoff(attempt)
+		if err != nil {
+			if ctx.Err() != nil {
+				return "", 0, err
+			}
+			// *url.Error repeats the address but never the form, so the
+			// credentials cannot leak through it.
+			failure = fmt.Errorf("contabo: login: %w", err)
+		} else {
+			body, readErr := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+			_ = resp.Body.Close()
+			var answer struct {
+				AccessToken      string `json:"access_token"`
+				ExpiresIn        int64  `json:"expires_in"`
+				Error            string `json:"error"`
+				ErrorDescription string `json:"error_description"`
+			}
+			_ = json.Unmarshal(body, &answer)
+			switch {
+			case readErr != nil:
+				failure = fmt.Errorf("contabo: login: %w", readErr)
+			case resp.StatusCode == http.StatusOK && answer.AccessToken != "":
+				return answer.AccessToken, time.Duration(answer.ExpiresIn) * time.Second, nil
+			case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
+				failure = fmt.Errorf("contabo: login: the login server answered %s", resp.Status)
+				delay = retryAfter(resp.Header, delay)
+			default:
+				return "", 0, loginRefused(resp.Status, answer.Error, answer.ErrorDescription)
+			}
+		}
+		if attempt >= t.maxAttempts {
+			return "", 0, failure
+		}
+		if err := t.wait(ctx, delay); err != nil {
+			return "", 0, err
+		}
+	}
+}
+
+func loginRefused(status, code, description string) error {
+	reason := description
+	if reason == "" {
+		reason = code
+	}
+	if reason == "" {
+		reason = status
+	}
+	hint := ""
+	switch code {
+	case "invalid_grant":
+		hint = ": the API user or API password is wrong (the API password is set on the API details page of the customer panel and is not the panel password)"
+	case "invalid_client", "unauthorized_client":
+		hint = ": the client id or client secret is wrong"
+	}
+	return fmt.Errorf("contabo: login refused: %s%s", reason, hint)
+}
+
+// readError consumes the response.
+func readError(resp *http.Response, req *http.Request, requestID string) *APIError {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	_ = resp.Body.Close()
+	return &APIError{
+		StatusCode: resp.StatusCode,
+		Method:     req.Method,
+		Path:       req.URL.Path,
+		RequestID:  requestID,
+		Message:    errorMessage(body),
+	}
+}
+
+// errorMessage finds the text in an error body. Contabo has no single shape
+// for it: "message" is a string or a list of strings, and the domain calls
+// answer with a list of codes under "errors" instead.
+func errorMessage(body []byte) string {
+	var parsed struct {
+		Message json.RawMessage `json:"message"`
+		Errors  []string        `json:"errors"`
+		Code    string          `json:"code"`
+	}
+	if json.Unmarshal(body, &parsed) != nil {
+		return strings.TrimSpace(string(bytes.ToValidUTF8(body[:min(len(body), 500)], nil)))
+	}
+	var parts []string
+	var one string
+	var many []string
+	switch {
+	case json.Unmarshal(parsed.Message, &one) == nil && one != "":
+		parts = append(parts, one)
+	case json.Unmarshal(parsed.Message, &many) == nil:
+		parts = append(parts, many...)
+	}
+	parts = append(parts, parsed.Errors...)
+	if parsed.Code != "" {
+		parts = append(parts, "code "+parsed.Code)
+	}
+	return strings.Join(parts, "; ")
+}

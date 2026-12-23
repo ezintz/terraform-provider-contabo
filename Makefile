@@ -1,0 +1,37 @@
+# The version of oapi-codegen that internal/contabo/api.gen.go was written
+# with. Raising it can rename generated types, so regenerate and run the tests.
+OAPI_CODEGEN = github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
+
+.PHONY: build test lint generate coverage update-api install
+
+build:
+	go build ./...
+
+# Runs every resource against the stand-in for Contabo, through the installed
+# tofu. Needs no account and orders nothing.
+test:
+	go test ./... -count=1
+
+lint:
+	golangci-lint run
+
+# Rewrites the client from the stored API description.
+generate:
+	go run $(OAPI_CODEGEN) -config api/oapi-codegen.yaml api/contabo-v1.yaml
+
+# Rewrites api/coverage.md, the list of which object calls which operation.
+coverage:
+	go test ./internal/provider -run TestEveryOperationIsUsed -count=1 -update
+
+# Fetches Contabo's current API description, shows what changed and
+# regenerates the client.
+update-api:
+	curl -fsSL -o api/contabo-v1.new.yaml https://api.contabo.com/api-v1.yaml
+	go run ./internal/tools/apidiff api/contabo-v1.yaml api/contabo-v1.new.yaml || true
+	mv api/contabo-v1.new.yaml api/contabo-v1.yaml
+	$(MAKE) generate
+
+# Builds the plugin into Go's bin directory. To make tofu use it, name that
+# directory in a dev_overrides block of ~/.tofurc (see README.md).
+install:
+	go install .

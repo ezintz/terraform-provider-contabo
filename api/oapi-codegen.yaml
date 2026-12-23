@@ -1,0 +1,13 @@
+# Settings for oapi-codegen, which writes internal/contabo/api.gen.go from
+# contabo-v1.yaml. Run it with `make generate`; paths are relative to the
+# repository root.
+package: contabo
+output: internal/contabo/api.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  # The generator names the answer of each call "<operation>Response" by
+  # default. Contabo names its own schemas the same way (CreateInstanceResponse
+  # is both), and the two would be declared twice.
+  response-type-suffix: Reply
