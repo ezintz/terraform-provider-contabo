@@ -6,22 +6,22 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Check Collection Templates
 
-- `GET /v1/troubleshooting/check-collection-templates` (listExtCheckCollectionTemplates): **not yet used**
-- `GET /v1/troubleshooting/check-collection-templates/{checkCollectionTemplateId}` (getExtCheckCollectionTemplate): **not yet used**
+- `GET /v1/troubleshooting/check-collection-templates` (listExtCheckCollectionTemplates): `troubleshooting_check_collection_template_data_source`
+- `GET /v1/troubleshooting/check-collection-templates/{checkCollectionTemplateId}` (getExtCheckCollectionTemplate): `troubleshooting_check_collection_template_data_source`
 
 ## Check Collections
 
-- `GET /v1/troubleshooting/check-collections` (listExtCheckCollections): **not yet used**
-- `POST /v1/troubleshooting/check-collections` (startExtCheckCollection): **not yet used**
-- `GET /v1/troubleshooting/check-collections/{checkCollectionId}` (getExtCheckCollection): **not yet used**
-- `PATCH /v1/troubleshooting/check-collections/{checkCollectionId}` (cancelExtCheckCollection): **not yet used**
+- `GET /v1/troubleshooting/check-collections` (listExtCheckCollections): `troubleshooting_check_collection_data_source`
+- `POST /v1/troubleshooting/check-collections` (startExtCheckCollection): `troubleshooting_check_collection_resource`
+- `GET /v1/troubleshooting/check-collections/{checkCollectionId}` (getExtCheckCollection): `troubleshooting_check_collection`
+- `PATCH /v1/troubleshooting/check-collections/{checkCollectionId}` (cancelExtCheckCollection): `troubleshooting_check_collection_resource`
 
 ## Checks
 
-- `GET /v1/troubleshooting/checks` (listExtChecks): **not yet used**
-- `POST /v1/troubleshooting/checks` (startExtCheck): **not yet used**
-- `GET /v1/troubleshooting/checks/{checkId}` (getExtCheck): **not yet used**
-- `PATCH /v1/troubleshooting/checks/{checkId}` (cancelExtCheck): **not yet used**
+- `GET /v1/troubleshooting/checks` (listExtChecks): `troubleshooting_check_data_source`
+- `POST /v1/troubleshooting/checks` (startExtCheck): `troubleshooting_check_resource`
+- `GET /v1/troubleshooting/checks/{checkId}` (getExtCheck): `troubleshooting_check`
+- `PATCH /v1/troubleshooting/checks/{checkId}` (cancelExtCheck): `troubleshooting_check_resource`
 
 ## DNS
 
@@ -172,19 +172,19 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Remedies
 
-- `GET /v1/troubleshooting/remedies` (listExtRemedies): **not yet used**
-- `POST /v1/troubleshooting/remedies` (startExtRemedy): **not yet used**
-- `GET /v1/troubleshooting/remedies/{remedyId}` (getExtRemedy): **not yet used**
-- `PATCH /v1/troubleshooting/remedies/{remedyId}` (cancelExtRemedy): **not yet used**
+- `GET /v1/troubleshooting/remedies` (listExtRemedies): `troubleshooting_remedy_data_source`
+- `POST /v1/troubleshooting/remedies` (startExtRemedy): `troubleshooting_remedy_resource`
+- `GET /v1/troubleshooting/remedies/{remedyId}` (getExtRemedy): `troubleshooting_remedy`
+- `PATCH /v1/troubleshooting/remedies/{remedyId}` (cancelExtRemedy): `troubleshooting_remedy_resource`
 
 ## Roles
 
-- `GET /v1/roles` (retrieveRoleList): **not yet used**
-- `POST /v1/roles` (createRole): **not yet used**
-- `GET /v1/roles/api-permissions` (retrieveApiPermissionsList): **not yet used**
-- `DELETE /v1/roles/{roleId}` (deleteRole): **not yet used**
-- `GET /v1/roles/{roleId}` (retrieveRole): **not yet used**
-- `PUT /v1/roles/{roleId}` (updateRole): **not yet used**
+- `GET /v1/roles` (retrieveRoleList): `role_data_source`
+- `POST /v1/roles` (createRole): `role_resource`
+- `GET /v1/roles/api-permissions` (retrieveApiPermissionsList): `api_permission_data_source`
+- `DELETE /v1/roles/{roleId}` (deleteRole): `role_resource`
+- `GET /v1/roles/{roleId}` (retrieveRole): `role`
+- `PUT /v1/roles/{roleId}` (updateRole): `role_resource`
 
 ## Roles Audits
 
@@ -217,10 +217,10 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Tag Assignments
 
-- `GET /v1/tags/{tagId}/assignments` (retrieveAssignmentList): **not yet used**
-- `DELETE /v1/tags/{tagId}/assignments/{resourceType}/{resourceId}` (deleteAssignment): **not yet used**
-- `GET /v1/tags/{tagId}/assignments/{resourceType}/{resourceId}` (retrieveAssignment): **not yet used**
-- `POST /v1/tags/{tagId}/assignments/{resourceType}/{resourceId}` (createAssignment): **not yet used**
+- `GET /v1/tags/{tagId}/assignments` (retrieveAssignmentList): `tag_assignment_data_source`
+- `DELETE /v1/tags/{tagId}/assignments/{resourceType}/{resourceId}` (deleteAssignment): `tag_assignment_resource`
+- `GET /v1/tags/{tagId}/assignments/{resourceType}/{resourceId}` (retrieveAssignment): `tag_assignment`
+- `POST /v1/tags/{tagId}/assignments/{resourceType}/{resourceId}` (createAssignment): `tag_assignment_resource`
 
 ## Tag Assignments Audits
 
@@ -240,25 +240,25 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## User Accounts
 
-- `PATCH /v1/me/account/{tenantId}/{customerId}` (makeDefaultAccount): **not yet used**
-- `GET /v1/me/accounts` (listUserAccounts): **not yet used**
-- `POST /v1/me/action/switchAccount` (switchAccount): **not yet used**
+- `PATCH /v1/me/account/{tenantId}/{customerId}` (makeDefaultAccount): `account_default_resource`
+- `GET /v1/me/accounts` (listUserAccounts): `account`
+- `POST /v1/me/action/switchAccount` (switchAccount): `account_token_ephemeral`
 
 ## Users
 
-- `GET /v1/users` (retrieveUserList): **not yet used**
-- `POST /v1/users` (createUser): **not yet used**
-- `GET /v1/users/client` (retrieveUserClient): **not yet used**
-- `PUT /v1/users/client/secret` (generateClientSecret): **not yet used**
-- `GET /v1/users/is-password-set` (retrieveUserIsPasswordSet): **not yet used**
-- `POST /v1/users/sso-token` (generateSsoToken): **not yet used**
-- `DELETE /v1/users/{userId}` (deleteUser): **not yet used**
-- `GET /v1/users/{userId}` (retrieveUser): **not yet used**
-- `PATCH /v1/users/{userId}` (updateUser): **not yet used**
-- `POST /v1/users/{userId}/mail-change-requests` (requestEmailChange): **not yet used**
-- `POST /v1/users/{userId}/recovery-codes-reset-requests` (requestRecoveryCodesReset): **not yet used**
-- `POST /v1/users/{userId}/resend-email-verification` (resendEmailVerification): **not yet used**
-- `POST /v1/users/{userId}/reset-password` (resetPassword): **not yet used**
+- `GET /v1/users` (retrieveUserList): `user_data_source`
+- `POST /v1/users` (createUser): `user_resource`
+- `GET /v1/users/client` (retrieveUserClient): `user_client_data_source`
+- `PUT /v1/users/client/secret` (generateClientSecret): `user_client_secret_resource`
+- `GET /v1/users/is-password-set` (retrieveUserIsPasswordSet): `user_is_password_set_data_source`
+- `POST /v1/users/sso-token` (generateSsoToken): `user_sso_token_ephemeral`
+- `DELETE /v1/users/{userId}` (deleteUser): `user_resource`
+- `GET /v1/users/{userId}` (retrieveUser): `user`
+- `PATCH /v1/users/{userId}` (updateUser): `user_resource`
+- `POST /v1/users/{userId}/mail-change-requests` (requestEmailChange): `user_command_resource`
+- `POST /v1/users/{userId}/recovery-codes-reset-requests` (requestRecoveryCodesReset): `user_command_resource`
+- `POST /v1/users/{userId}/resend-email-verification` (resendEmailVerification): `user_command_resource`
+- `POST /v1/users/{userId}/reset-password` (resetPassword): `user_command_resource`
 
 ## Users Audits
 
@@ -281,4 +281,4 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-100 of 163 operations are used.
+140 of 163 operations are used.
