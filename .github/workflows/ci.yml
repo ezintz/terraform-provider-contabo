@@ -28,6 +28,11 @@ jobs:
         run: |
           make generate
           git diff --exit-code -- internal/contabo/api.gen.go
+      - name: The documentation matches the schema and the examples
+        run: |
+          make docs
+          git add --intent-to-add docs
+          git diff --exit-code -- docs
 
   lint:
     runs-on: ubuntu-latest

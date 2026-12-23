@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -270,10 +269,4 @@ func TestImageDataSourceFailsForAnUnknownImage(t *testing.T) {
 			ExpectError: regexp.MustCompile(`Could not read the image`),
 		}},
 	})
-}
-
-func TestImageMegabytesKeepsTheDigitsContaboSent(t *testing.T) {
-	if got := types.Float64Value(1024.3).ValueFloat64(); got != 1024.3 {
-		t.Errorf("1024.3 became %v", got)
-	}
 }

@@ -4,9 +4,12 @@ Manages what [Contabo's API](https://api.contabo.com/) offers from
 [OpenTofu](https://opentofu.org): servers, snapshots, images, firewalls, private
 networks, object storage, DNS, domains, users and roles.
 
-> **In development.** The aim is one resource or data source for each of the
-> 163 operations of Contabo's API. [api/coverage.md](api/coverage.md) lists
-> which exist today; there is no release yet.
+> **Not released yet, and not yet run against Contabo itself.** Every one of the
+> 163 operations of Contabo's API is called by a resource, a data source or an
+> ephemeral resource ([api/coverage.md](api/coverage.md) lists which), and each
+> is tested against a stand-in that checks requests and answers against
+> Contabo's own API description. Where that description is silent or wrong, the
+> provider follows a guess that only the real API can confirm.
 
 This provider is built and tested for OpenTofu 1.11 and later only. Terraform is
 neither tested nor supported. The word appears in the repository name and in the
@@ -53,11 +56,33 @@ Each value is taken from the first place that has it:
 Keep them out of files that go into version control: use the environment
 variables or the `cntb` file.
 
+### What there is
+
+[docs/](docs/) has a page with an example for each of the 38 resources, 76 data
+sources and 2 ephemeral resources.
+
+| Area | Resources |
+| --- | --- |
+| Servers | `contabo_instance`, and one each to restart it, boot it into the rescue system, reset its password and move it to another region |
+| Images and snapshots | `contabo_image`, `contabo_snapshot`, `contabo_snapshot_rollback` |
+| Network | `contabo_firewall`, `contabo_private_network`, and the assignment of a server to a firewall, a private network or a VIP |
+| DNS | `contabo_dns_zone`, `contabo_dns_record`, `contabo_dns_records`, `contabo_ptr_record` |
+| Domains | `contabo_domain`, `contabo_domain_handle`, `contabo_domain_dnssec`, `contabo_domain_auth_code`, `contabo_domain_transfer_out` |
+| Object storage | `contabo_object_storage`, `contabo_object_storage_credential_regeneration` |
+| Users and roles | `contabo_user`, `contabo_role`, `contabo_account_default`, and one each for a user's client secret, password reset, e-mail verification, e-mail change and recovery codes |
+| Tags and secrets | `contabo_tag`, `contabo_tag_assignment`, `contabo_secret` |
+| Troubleshooting | `contabo_check`, `contabo_check_collection`, `contabo_remedy` |
+
+Every object can also be read with a data source, alone and as a list, and each
+of Contabo's 17 audit logs has one.
+
 ### What costs money
 
 Creating a server, an object storage, a private network or a domain orders it,
-and Contabo bills it. Contabo's API cannot delete these: destroying such a
-resource cancels it to the end of its term.
+and Contabo bills it. Contabo's API cannot delete a server, an object storage or
+a domain: destroying such a resource cancels it to the end of its term. A
+change that replaces one of them (the plan says "must be replaced") therefore
+cancels the old one and orders a new one.
 
 ## Develop
 
@@ -67,6 +92,7 @@ Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
     make lint
     make generate    # rewrite the client from api/contabo-v1.yaml
     make coverage    # rewrite api/coverage.md
+    make docs        # rewrite docs/ from the schema and examples/
     make update-api  # fetch Contabo's current API description and regenerate
 
 How the pieces fit:

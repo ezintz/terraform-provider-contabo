@@ -81,9 +81,11 @@ Not every call creates, changes or deletes an object.
   small resource named after it, with a `triggers` map of text. It runs when the
   resource is created; changing `triggers` replaces the resource and so runs the
   command again; destroying it does nothing.
-- A call that only returns a short-lived secret (a single sign-on token, a domain
-  auth code) is an ephemeral resource, so that the secret reaches neither plan
-  nor state.
+- A call that only returns a short-lived secret (a single sign-on token) is an
+  ephemeral resource, so that the secret reaches neither plan nor state. An
+  ephemeral resource is opened on every plan and every apply, so this fits only
+  a call that changes nothing at Contabo. Asking for a domain's auth code
+  generates a new one, which is why that is a resource with `triggers`.
 - A call that only answers a question is a data source.
 
 ### Waiting
