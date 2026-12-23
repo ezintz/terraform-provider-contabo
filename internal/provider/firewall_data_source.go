@@ -263,7 +263,7 @@ func (d *firewallsDataSource) Read(ctx context.Context, req datasource.ReadReque
 
 	firewalls, err := contabo.All(func(page, size *int64) ([]contabo.ListFirewallResponseData, contabo.PaginationMeta, error) {
 		reply, err := d.client.RetrieveFirewallListWithResponse(ctx, &contabo.RetrieveFirewallListParams{
-			Page: page, Size: size, Name: state.Name.ValueStringPointer(), InstanceIds: commaSeparated(state.InstanceIDs),
+			Page: page, Size: size, Name: state.Name.ValueStringPointer(), InstanceIds: commaSeparatedIDs(state.InstanceIDs),
 		})
 		if err != nil {
 			return nil, contabo.PaginationMeta{}, err

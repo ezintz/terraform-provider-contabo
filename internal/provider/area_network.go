@@ -46,9 +46,9 @@ func textsOf(list types.List) []string {
 	return texts
 }
 
-// commaSeparated is how Contabo takes several ids in one query parameter. Nil,
+// commaSeparatedIDs is how Contabo takes several ids in one query parameter. Nil,
 // for no filter at all, when nothing was given.
-func commaSeparated(ids []types.Int64) *string {
+func commaSeparatedIDs(ids []types.Int64) *string {
 	if len(ids) == 0 {
 		return nil
 	}

@@ -71,15 +71,15 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Firewalls
 
-- `GET /v1/firewalls` (retrieveFirewallList): **not yet used**
-- `POST /v1/firewalls` (createFirewall): **not yet used**
-- `GET /v1/firewalls/preset-rules` (retrievePresetRules): **not yet used**
-- `DELETE /v1/firewalls/{firewallId}` (deleteFirewall): **not yet used**
-- `GET /v1/firewalls/{firewallId}` (retrieveFirewall): **not yet used**
-- `PATCH /v1/firewalls/{firewallId}` (patchFirewall): **not yet used**
-- `PUT /v1/firewalls/{firewallId}` (putFirewall): **not yet used**
-- `DELETE /v1/firewalls/{firewallId}/instances/{instanceId}` (unassignInstanceFirewall): **not yet used**
-- `POST /v1/firewalls/{firewallId}/instances/{instanceId}` (assignInstanceFirewall): **not yet used**
+- `GET /v1/firewalls` (retrieveFirewallList): `firewall_data_source`
+- `POST /v1/firewalls` (createFirewall): `firewall_resource`
+- `GET /v1/firewalls/preset-rules` (retrievePresetRules): `firewall_data_source`
+- `DELETE /v1/firewalls/{firewallId}` (deleteFirewall): `firewall_resource`
+- `GET /v1/firewalls/{firewallId}` (retrieveFirewall): `firewall`
+- `PATCH /v1/firewalls/{firewallId}` (patchFirewall): `firewall_resource`
+- `PUT /v1/firewalls/{firewallId}` (putFirewall): `firewall_resource`
+- `DELETE /v1/firewalls/{firewallId}/instances/{instanceId}` (unassignInstanceFirewall): `firewall_assignment_resource`
+- `POST /v1/firewalls/{firewallId}/instances/{instanceId}` (assignInstanceFirewall): `firewall_assignment_resource`
 
 ## Firewalls Audits
 
@@ -158,13 +158,13 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Private Networks
 
-- `GET /v1/private-networks` (retrievePrivateNetworkList): **not yet used**
-- `POST /v1/private-networks` (createPrivateNetwork): **not yet used**
-- `DELETE /v1/private-networks/{privateNetworkId}` (deletePrivateNetwork): **not yet used**
-- `GET /v1/private-networks/{privateNetworkId}` (retrievePrivateNetwork): **not yet used**
-- `PATCH /v1/private-networks/{privateNetworkId}` (patchPrivateNetwork): **not yet used**
-- `DELETE /v1/private-networks/{privateNetworkId}/instances/{instanceId}` (unassignInstancePrivateNetwork): **not yet used**
-- `POST /v1/private-networks/{privateNetworkId}/instances/{instanceId}` (assignInstancePrivateNetwork): **not yet used**
+- `GET /v1/private-networks` (retrievePrivateNetworkList): `private_network_data_source`
+- `POST /v1/private-networks` (createPrivateNetwork): `private_network_resource`
+- `DELETE /v1/private-networks/{privateNetworkId}` (deletePrivateNetwork): `private_network_resource`
+- `GET /v1/private-networks/{privateNetworkId}` (retrievePrivateNetwork): `private_network`
+- `PATCH /v1/private-networks/{privateNetworkId}` (patchPrivateNetwork): `private_network_resource`
+- `DELETE /v1/private-networks/{privateNetworkId}/instances/{instanceId}` (unassignInstancePrivateNetwork): `private_network_assignment_resource`
+- `POST /v1/private-networks/{privateNetworkId}/instances/{instanceId}` (assignInstancePrivateNetwork): `private_network_assignment_resource`
 
 ## Private Networks Audits
 
@@ -272,13 +272,13 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## VIP
 
-- `GET /v1/vips` (retrieveVipList): **not yet used**
-- `GET /v1/vips/{ip}` (retrieveVip): **not yet used**
-- `DELETE /v1/vips/{ip}/{resourceType}/{resourceId}` (unassignIp): **not yet used**
-- `POST /v1/vips/{ip}/{resourceType}/{resourceId}` (assignIp): **not yet used**
+- `GET /v1/vips` (retrieveVipList): `vip_data_source`
+- `GET /v1/vips/{ip}` (retrieveVip): `vip`
+- `DELETE /v1/vips/{ip}/{resourceType}/{resourceId}` (unassignIp): `vip_assignment_resource`
+- `POST /v1/vips/{ip}/{resourceType}/{resourceId}` (assignIp): `vip_assignment_resource`
 
 ## Vip Audits
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-69 of 163 operations are used.
+89 of 163 operations are used.

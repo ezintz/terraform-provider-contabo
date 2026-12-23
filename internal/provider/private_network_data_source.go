@@ -177,7 +177,7 @@ func (d *privateNetworksDataSource) Read(ctx context.Context, req datasource.Rea
 
 	networks, err := contabo.All(func(page, size *int64) ([]contabo.ListPrivateNetworkResponseData, contabo.PaginationMeta, error) {
 		reply, err := d.client.RetrievePrivateNetworkListWithResponse(ctx, &contabo.RetrievePrivateNetworkListParams{
-			Page: page, Size: size, Name: state.Name.ValueStringPointer(), InstanceIds: commaSeparated(state.InstanceIDs),
+			Page: page, Size: size, Name: state.Name.ValueStringPointer(), InstanceIds: commaSeparatedIDs(state.InstanceIDs),
 			Region: state.Region.ValueStringPointer(), DataCenter: state.DataCenter.ValueStringPointer(),
 		})
 		if err != nil {

@@ -63,10 +63,6 @@ func called(fake *fakeapi.Server, operation string, want int) resource.TestCheck
 	}
 }
 
-func planned(action plancheck.ResourceActionType) resource.ConfigPlanChecks {
-	return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(web, action)}}
-}
-
 func TestInstanceResource(t *testing.T) {
 	fake := fakeapi.New(t)
 	var id int64
@@ -164,7 +160,7 @@ func TestInstanceResource(t *testing.T) {
   ssh_keys      = [13]
   root_password = 22
   backup_add_on = true`),
-				ConfigPlanChecks: planned(plancheck.ResourceActionUpdate),
+				ConfigPlanChecks: planned(web, plancheck.ResourceActionUpdate),
 				Check: resource.ComposeAggregateTestCheckFunc(sameServer,
 					sent(fake, "reinstallInstance", `{"imageId":"image-2","applicationId":"app-1","defaultUser":"root","sshKeys":[13],"rootPassword":22}`),
 					sent(fake, "upgradeInstance", `{"backup":{}}`),
@@ -183,7 +179,7 @@ func TestInstanceResource(t *testing.T) {
 			},
 			{
 				Config:           instanceConfig(fake, `product_id = "V155"`),
-				ConfigPlanChecks: planned(plancheck.ResourceActionReplace),
+				ConfigPlanChecks: planned(web, plancheck.ResourceActionReplace),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					func(s *terraform.State) (err error) { second, err = idOf(s, web); return },
 					sent(fake, "createInstance", `{"productId":"V155","period":1}`),
@@ -199,7 +195,7 @@ func TestInstanceResource(t *testing.T) {
 				// Gone at the end of its term.
 				PreConfig:        func() { fake.RemoveInstance(second) },
 				Config:           instanceConfig(fake, `product_id = "V155"`),
-				ConfigPlanChecks: planned(plancheck.ResourceActionCreate),
+				ConfigPlanChecks: planned(web, plancheck.ResourceActionCreate),
 			},
 		},
 	})
@@ -274,7 +270,7 @@ func TestImportedInstanceIsLeftAsItIs(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:           instanceConfig(fake, fmt.Sprintf(config, 21)) + importing(id),
-				ConfigPlanChecks: planned(plancheck.ResourceActionUpdate),
+				ConfigPlanChecks: planned(web, plancheck.ResourceActionUpdate),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(web, "root_password", "21"),
 					called(fake, "reinstallInstance", 0), called(fake, "upgradeInstance", 0), called(fake, "createInstance", 0)),
