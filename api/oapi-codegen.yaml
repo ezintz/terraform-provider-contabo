@@ -20,3 +20,11 @@ output-options:
     number:
       default:
         type: float64
+    # A calendar day becomes the client's own Day type, which also reads a
+    # missing day. Contabo demands a cancel date in answers about servers and
+    # object storages even when nobody has cancelled them, and the generator's
+    # own date type fails the whole answer on an empty one.
+    string:
+      formats:
+        date:
+          type: Day

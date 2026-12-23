@@ -24,7 +24,7 @@ import (
 
 const objectStorageLimit = time.Hour
 
-type objectStorageResource struct{ objectStorageResourceClient }
+type objectStorageResource struct{ resourceClient }
 
 var (
 	_ resource.ResourceWithConfigure   = (*objectStorageResource)(nil)

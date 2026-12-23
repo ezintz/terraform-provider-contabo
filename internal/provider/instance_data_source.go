@@ -17,13 +17,6 @@ import (
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
 
-type instanceDataClient struct{ dataSourceClient }
-
-func (d *instanceDataClient) Configure(ctx context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	d.dataSourceClient.Configure(ctx, req, resp)
-	d.client = withCancelDates(d.client)
-}
-
 // The texts both the resource and the data sources use.
 const (
 	docInstanceStatus = "Status Contabo reports: `provisioning`, `manual_provisioning`, `pending_payment`, `verification_required`, " +
@@ -90,7 +83,7 @@ func instanceAttributes(idGiven bool) map[string]schema.Attribute {
 	}
 }
 
-type instanceDataSource struct{ instanceDataClient }
+type instanceDataSource struct{ dataSourceClient }
 
 var _ datasource.DataSourceWithConfigure = (*instanceDataSource)(nil)
 
@@ -122,7 +115,7 @@ func (d *instanceDataSource) Read(ctx context.Context, req datasource.ReadReques
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-type instancesDataSource struct{ instanceDataClient }
+type instancesDataSource struct{ dataSourceClient }
 
 var _ datasource.DataSourceWithConfigure = (*instancesDataSource)(nil)
 
@@ -247,7 +240,7 @@ func (d *instancesDataSource) Read(ctx context.Context, req datasource.ReadReque
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-type instanceRegionChangeCheckDataSource struct{ instanceDataClient }
+type instanceRegionChangeCheckDataSource struct{ dataSourceClient }
 
 var _ datasource.DataSourceWithConfigure = (*instanceRegionChangeCheckDataSource)(nil)
 

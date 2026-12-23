@@ -502,21 +502,18 @@ func TestAMissingCancelDateIsReadAsNotCancelled(t *testing.T) {
 	for _, missing := range []string{`""`, `null`} {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"data":[{"instanceId":7,"displayName":"\"cancelDate\":null","cancelDate": %s}]}`, missing)
+			fmt.Fprintf(w, `{"data":[{"instanceId":7,"displayName":"web","cancelDate": %s}]}`, missing)
 		}))
 		defer srv.Close()
-		plain, err := contabo.NewClientWithResponses(srv.URL)
+		client, err := contabo.NewClientWithResponses(srv.URL)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := readInstance(t.Context(), plain, 7); err == nil {
-			t.Error("the generated client reads an empty date now; withCancelDates is no longer needed")
-		}
-		got, err := readInstance(t.Context(), withCancelDates(plain), 7)
+		got, err := readInstance(t.Context(), client, 7)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("cancel date %s: %v", missing, err)
 		}
-		if state := instanceFromAPI(got); !state.CancelDate.IsNull() || got.DisplayName != `"cancelDate":null` {
+		if state := instanceFromAPI(got); !state.CancelDate.IsNull() || got.DisplayName != "web" {
 			t.Errorf("cancel date %s became %v, display name %s", missing, state.CancelDate, got.DisplayName)
 		}
 	}

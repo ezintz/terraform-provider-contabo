@@ -75,7 +75,7 @@ func objectStorageDataFromAPI(storage contabo.ObjectStorageResponse) objectStora
 	}
 }
 
-type objectStorageDataSource struct{ objectStorageDataSourceClient }
+type objectStorageDataSource struct{ dataSourceClient }
 
 var _ datasource.DataSourceWithConfigure = (*objectStorageDataSource)(nil)
 
@@ -107,7 +107,7 @@ func (d *objectStorageDataSource) Read(ctx context.Context, req datasource.ReadR
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-type objectStoragesDataSource struct{ objectStorageDataSourceClient }
+type objectStoragesDataSource struct{ dataSourceClient }
 
 var _ datasource.DataSourceWithConfigure = (*objectStoragesDataSource)(nil)
 

@@ -15,7 +15,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
@@ -47,7 +46,7 @@ type auditFilters struct {
 	number               map[string]*int64
 	text                 map[string]*string
 	requestID, changedBy *string
-	startDate, endDate   *openapi_types.Date
+	startDate, endDate   *contabo.Day
 }
 
 // body hands on the raw answer of any generated call.
@@ -125,7 +124,7 @@ func (d *auditDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(attribute), &value)...)
 		return value.ValueStringPointer()
 	}
-	date := func(attribute string) *openapi_types.Date {
+	date := func(attribute string) *contabo.Day {
 		given := text(attribute)
 		if given == nil {
 			return nil
@@ -135,7 +134,7 @@ func (d *auditDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 			resp.Diagnostics.AddAttributeError(path.Root(attribute), "Not a date", *given+" is not a day of the calendar.")
 			return nil
 		}
-		return &openapi_types.Date{Time: day}
+		return &contabo.Day{Time: day}
 	}
 	filters.requestID, filters.changedBy = text("request_id"), text("changed_by")
 	filters.startDate, filters.endDate = date("start_date"), date("end_date")

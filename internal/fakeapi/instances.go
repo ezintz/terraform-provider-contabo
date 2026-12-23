@@ -8,10 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
@@ -33,7 +30,7 @@ type instanceState struct {
 }
 
 // endOfTerm is the day every cancelled server of the stand-in ends at.
-var endOfTerm = openapi_types.Date{Time: time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)}
+var endOfTerm = contabo.Day{Time: time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)}
 
 func (s *Server) newInstance(displayName string) *instance {
 	id := s.newID()
@@ -113,18 +110,7 @@ func (s *Server) InstanceRequest(id int64, operation string) string {
 	return s.instances.byID[id].requests[operation]
 }
 
-// Contabo's description gives the cancel date the pattern "yyyy-mm-dd", which
-// as a regular expression matches only those letters, and the format "date",
-// which only a real date meets. No answer can meet both, so the pattern is
-// dropped here; the format is still checked.
-var dropImpossiblePattern = sync.OnceFunc(func() {
-	for _, name := range []string{"InstanceResponse", "ListInstancesResponseData"} {
-		description.Components.Schemas[name].Value.Properties["cancelDate"].Value.Pattern = ""
-	}
-})
-
 func (s *Server) instanceRoutes() {
-	dropImpossiblePattern()
 	s.instances.byID = map[int64]*instance{}
 
 	// handle registers an operation on one server and keeps its request body.

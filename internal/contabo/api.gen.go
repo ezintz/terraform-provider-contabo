@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/oapi-codegen/runtime"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for ApiPermissionsResponseActions.
@@ -3385,7 +3384,7 @@ type CancelInstanceResponseData struct {
 	// CancelDate The date on which the instance will be cancelled
 	//
 	// Example: 2021-06-03
-	CancelDate openapi_types.Date `json:"cancelDate"`
+	CancelDate Day `json:"cancelDate"`
 
 	// CustomerId Your customer number
 	//
@@ -3423,7 +3422,7 @@ type CancelObjectStorageResponseData struct {
 	// CancelDate Cancellation date for object storage.
 	//
 	// Example: 2021-06-02
-	CancelDate openapi_types.Date `json:"cancelDate"`
+	CancelDate Day `json:"cancelDate"`
 
 	// CustomerId Your customer number
 	//
@@ -3954,7 +3953,7 @@ type CreateObjectStorageResponseData struct {
 	// CancelDate Cancellation date for object storage.
 	//
 	// Example: 2021-06-02
-	CancelDate openapi_types.Date `json:"cancelDate"`
+	CancelDate Day `json:"cancelDate"`
 
 	// CreatedDate Creation date for object storage.
 	//
@@ -6950,7 +6949,7 @@ type InstanceResponse struct {
 	// CancelDate The date on which the instance will be cancelled
 	//
 	// Example: 2021-06-03
-	CancelDate openapi_types.Date `json:"cancelDate"`
+	CancelDate Day `json:"cancelDate"`
 
 	// CpuCores CPU core count
 	//
@@ -7898,7 +7897,7 @@ type ListInstancesResponseData struct {
 	// CancelDate The date on which the instance will be cancelled
 	//
 	// Example: 2021-06-03
-	CancelDate openapi_types.Date `json:"cancelDate"`
+	CancelDate Day `json:"cancelDate"`
 
 	// CpuCores CPU core count
 	//
@@ -8452,7 +8451,7 @@ type ObjectStorageResponse struct {
 	// CancelDate Cancellation date for object storage.
 	//
 	// Example: 2021-06-02
-	CancelDate openapi_types.Date `json:"cancelDate"`
+	CancelDate Day `json:"cancelDate"`
 
 	// CreatedDate Creation date for object storage.
 	//
@@ -10575,10 +10574,10 @@ type RetrieveImageAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -10720,10 +10719,10 @@ type RetrieveInstancesActionsAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -10753,10 +10752,10 @@ type RetrieveInstancesAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -10981,10 +10980,10 @@ type RetrieveSnapshotsAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11113,10 +11112,10 @@ type RetrieveRecordAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11185,10 +11184,10 @@ type RetrieveDnsAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11335,10 +11334,10 @@ type RetrieveDomainsAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11416,10 +11415,10 @@ type RetrieveHandlesAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11656,10 +11655,10 @@ type RetrieveFirewallAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11860,10 +11859,10 @@ type RetrieveObjectStorageAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -11977,10 +11976,10 @@ type RetrievePrivateNetworkAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -12124,10 +12123,10 @@ type RetrieveRoleAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -12220,10 +12219,10 @@ type RetrieveSecretAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -12313,10 +12312,10 @@ type RetrieveAssignmentsAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -12346,10 +12345,10 @@ type RetrieveTagAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -12775,10 +12774,10 @@ type RetrieveUserAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`
@@ -13018,10 +13017,10 @@ type RetrieveVipAuditsListParams struct {
 	ChangedBy *string `form:"changedBy,omitempty" json:"changedBy,omitempty"`
 
 	// StartDate Start of search time range.
-	StartDate *openapi_types.Date `form:"startDate,omitempty" json:"startDate,omitempty"`
+	StartDate *Day `form:"startDate,omitempty" json:"startDate,omitempty"`
 
 	// EndDate End of search time range.
-	EndDate *openapi_types.Date `form:"endDate,omitempty" json:"endDate,omitempty"`
+	EndDate *Day `form:"endDate,omitempty" json:"endDate,omitempty"`
 
 	// XRequestId [Uuid4](https://en.wikipedia.org/wiki/Universally_unique_identifier#Version_4_(random)) to identify individual requests for support cases. You can use [uuidgenerator](https://www.uuidgenerator.net/version4) to generate them manually.
 	XRequestId string `json:"x-request-id"`

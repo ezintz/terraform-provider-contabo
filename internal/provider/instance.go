@@ -5,7 +5,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
@@ -116,7 +115,7 @@ func instanceFromAPI(i contabo.InstanceResponse) instanceFields {
 	}
 }
 
-func cancelDate(date openapi_types.Date) types.String {
+func cancelDate(date contabo.Day) types.String {
 	if date.IsZero() {
 		return types.StringNull()
 	}

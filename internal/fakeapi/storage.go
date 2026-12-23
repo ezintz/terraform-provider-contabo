@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	openapi_types "github.com/oapi-codegen/runtime/types"
-
 	"github.com/google/uuid"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
@@ -332,7 +330,7 @@ func (s *Server) storageRoutes() {
 			writeError(w, http.StatusConflict, "Object storage is already cancelled")
 			return
 		}
-		storage.CancelDate = openapi_types.Date{Time: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)}
+		storage.CancelDate = contabo.Day{Time: time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)}
 		if date := decode[contabo.CancelObjectStorageRequest](r).CancelDate; date != nil {
 			storage.CancelDate.Time = *date
 		}

@@ -11,7 +11,7 @@ import (
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
 
-type instanceProductsDataSource struct{ instanceDataClient }
+type instanceProductsDataSource struct{ dataSourceClient }
 
 var _ datasource.DataSourceWithConfigure = (*instanceProductsDataSource)(nil)
 

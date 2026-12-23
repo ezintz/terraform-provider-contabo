@@ -96,6 +96,17 @@ func loadDescription() (*openapi3.T, error) {
 		// The description names https://api.contabo.com as the only server,
 		// and the router would refuse requests sent to a test address.
 		doc.Servers = nil
+		// Contabo gives the cancel date of a server the pattern "yyyy-mm-dd",
+		// which as a regular expression matches only those letters, and the
+		// format "date", which only a real date meets. No answer can meet
+		// both, so the pattern is dropped; the format is still checked.
+		for _, schema := range doc.Components.Schemas {
+			for _, property := range schema.Value.Properties {
+				if property.Value.Pattern == "yyyy-mm-dd" {
+					property.Value.Pattern = ""
+				}
+			}
+		}
 		description = doc
 	})
 	return description, descriptionErr

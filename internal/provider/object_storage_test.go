@@ -342,10 +342,10 @@ func TestObjectStorageCopesWithEveryFormOfCancelDate(t *testing.T) {
 	for sent, want := range map[string]string{
 		`null`: "", `""`: "", `"2027-01-31"`: "2027-01-31", `"2027-01-31T00:00:00.000Z"`: "2027-01-31",
 	} {
-		client := withCancelDates(&contabo.ClientWithResponses{ClientInterface: &contabo.Client{
+		client := &contabo.ClientWithResponses{ClientInterface: &contabo.Client{
 			Server: "http://contabo.invalid/",
 			Client: cannedAnswer{body: `{"data":[{"objectStorageId":"a","cancelDate": ` + sent + `}]}`},
-		}})
+		}}
 		storage, err := readObjectStorage(context.Background(), client, "a")
 		if err != nil {
 			t.Errorf("cancelDate %s: %v", sent, err)
