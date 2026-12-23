@@ -56,9 +56,9 @@ func (d *imageStatsDataSource) Read(ctx context.Context, _ datasource.ReadReques
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &imageStatsModel{
 		CurrentImagesCount: types.Int64Value(int64(stats.CurrentImagesCount)),
-		TotalSizeMB:        imageMegabytes(stats.TotalSizeMb),
-		UsedSizeMB:         imageMegabytes(stats.UsedSizeMb),
-		FreeSizeMB:         imageMegabytes(stats.FreeSizeMb),
+		TotalSizeMB:        types.Float64Value(stats.TotalSizeMb),
+		UsedSizeMB:         types.Float64Value(stats.UsedSizeMb),
+		FreeSizeMB:         types.Float64Value(stats.FreeSizeMb),
 		TenantID:           types.StringValue(stats.TenantId),
 		CustomerID:         types.StringValue(stats.CustomerId),
 	})...)

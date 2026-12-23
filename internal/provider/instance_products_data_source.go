@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -56,16 +55,6 @@ type instanceProductModel struct {
 	RequiredConfirmations                  []string      `tfsdk:"required_confirmations"`
 }
 
-// decimal widens a price by way of its text: a direct conversion would turn
-// 4.99 into 4.989999771118164.
-func decimal(n *float64) types.Float64 {
-	if n == nil {
-		return types.Float64Null()
-	}
-	wide, _ := strconv.ParseFloat(strconv.FormatFloat(float64(*n), 'f', -1, 32), 64)
-	return types.Float64Value(wide)
-}
-
 func instanceProductFromAPI(p contabo.InstanceProduct) instanceProductModel {
 	confirmations := []string{}
 	if p.RequiredConfirmations != nil {
@@ -75,14 +64,14 @@ func instanceProductFromAPI(p contabo.InstanceProduct) instanceProductModel {
 		ProductID: types.StringValue(p.ProductId), Name: types.StringValue(p.Name),
 		FrontendName: types.StringPointerValue(p.FrontendName), Category: types.StringValue(string(p.Category)),
 		OfferID: types.Int64PointerValue(p.OfferId), Current: types.BoolValue(p.Current),
-		RAMSizeGB: decimal(&p.RamSizeGb), DiskSizeGB: decimal(&p.DiskSizeGb),
+		RAMSizeGB: types.Float64PointerValue(&p.RamSizeGb), DiskSizeGB: types.Float64PointerValue(&p.DiskSizeGb),
 		CPUCores: types.Int64Value(p.CpuCores), NetSpeed: types.Int64Value(p.NetSpeed), Snapshots: types.Int64Value(p.Snapshots),
-		VSPrice: decimal(&p.VsPrice), VSOriginalPrice: decimal(p.VsOriginalPrice), UpgradeDiscount: types.Int64PointerValue(p.UpgradeDiscount),
-		WindowsPrice: decimal(&p.WindowsPrice), BackupPrice: decimal(&p.BackupPrice),
-		StorageExtensionPrice: decimal(&p.StorageExtensionPrice), LocationFeePrice: decimal(&p.LocationFeePrice),
-		AddonsPrice:                            decimal(&p.AddonsPrice),
-		PriceDifferenceWithStorageExtension:    decimal(p.PriceDifferenceWithStorageExtension),
-		PriceDifferenceWithoutStorageExtension: decimal(p.PriceDifferenceWithoutStorageExtension),
+		VSPrice: types.Float64PointerValue(&p.VsPrice), VSOriginalPrice: types.Float64PointerValue(p.VsOriginalPrice), UpgradeDiscount: types.Int64PointerValue(p.UpgradeDiscount),
+		WindowsPrice: types.Float64PointerValue(&p.WindowsPrice), BackupPrice: types.Float64PointerValue(&p.BackupPrice),
+		StorageExtensionPrice: types.Float64PointerValue(&p.StorageExtensionPrice), LocationFeePrice: types.Float64PointerValue(&p.LocationFeePrice),
+		AddonsPrice:                            types.Float64PointerValue(&p.AddonsPrice),
+		PriceDifferenceWithStorageExtension:    types.Float64PointerValue(p.PriceDifferenceWithStorageExtension),
+		PriceDifferenceWithoutStorageExtension: types.Float64PointerValue(p.PriceDifferenceWithoutStorageExtension),
 		HasStorageExtension:                    types.BoolValue(p.HasStorageExtension), HasBackupAddon: types.BoolPointerValue(p.HasBackupAddon),
 		HasWindows: types.BoolPointerValue(p.HasWindows), HasLocationFee: types.BoolPointerValue(p.HasLocationFee),
 		StorageExtensionAvailable: types.BoolPointerValue(p.StorageExtensionAvailable), BackupAvailable: types.BoolPointerValue(p.BackupAvailable),

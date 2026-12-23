@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -42,8 +41,8 @@ func imageFromAPI(image contabo.ImageResponse) imageModel {
 		OSType:           types.StringValue(image.OsType),
 		Version:          types.StringValue(image.Version),
 		Format:           types.StringValue(string(image.Format)),
-		SizeMB:           imageMegabytes(image.SizeMb),
-		UploadedSizeMB:   imageMegabytes(image.UploadedSizeMb),
+		SizeMB:           types.Float64Value(image.SizeMb),
+		UploadedSizeMB:   types.Float64Value(image.UploadedSizeMb),
 		Status:           types.StringValue(image.Status),
 		ErrorMessage:     types.StringValue(image.ErrorMessage),
 		StandardImage:    types.BoolValue(image.StandardImage),
@@ -53,13 +52,6 @@ func imageFromAPI(image contabo.ImageResponse) imageModel {
 		TenantID:         types.StringValue(string(image.TenantId)),
 		CustomerID:       types.StringValue(image.CustomerId),
 	}
-}
-
-// imageMegabytes goes through text because the client holds sizes in 32 bits: a
-// direct conversion turns 1024.3 into 1024.300048828125.
-func imageMegabytes(size float64) types.Float64 {
-	exact, _ := strconv.ParseFloat(strconv.FormatFloat(float64(size), 'g', -1, 32), 64)
-	return types.Float64Value(exact)
 }
 
 func readImage(ctx context.Context, client *contabo.ClientWithResponses, id string) (imageModel, error) {
