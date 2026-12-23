@@ -1,4 +1,3 @@
-CancelObjectStorage
 cancelDomain
 cancelExtCheck
 cancelExtCheckCollection
@@ -6,7 +5,6 @@ cancelExtRemedy
 confirmDomainTransferOut
 createAssignment
 createHandle
-createObjectStorage
 createRole
 createUser
 deleteAssignment
@@ -20,7 +18,6 @@ getExtCheck
 getExtCheckCollection
 getExtCheckCollectionTemplate
 getExtRemedy
-getObjectStorageCredentials
 listDomainTldContactRequirements
 listDomains
 listExtCheckCollectionTemplates
@@ -28,13 +25,11 @@ listExtCheckCollections
 listExtChecks
 listExtRemedies
 listHandles
-listObjectStorageCredentials
 listPendingActions
 listUserAccounts
 lookupDnsSecKeys
 makeDefaultAccount
 orderDomain
-regenerateObjectStorageCredentials
 removeDnsSecKeys
 removeHandle
 requestEmailChange
@@ -44,12 +39,8 @@ resetPassword
 retrieveApiPermissionsList
 retrieveAssignment
 retrieveAssignmentList
-retrieveDataCenterList
 retrieveDomain
 retrieveHandle
-retrieveObjectStorage
-retrieveObjectStorageList
-retrieveObjectStoragesStats
 retrieveRole
 retrieveRoleList
 retrieveUser
@@ -67,8 +58,6 @@ suggestDomains
 switchAccount
 updateDomain
 updateHandle
-updateObjectStorage
 updateRole
 updateUser
-upgradeObjectStorage
 validateDomainAvailability

@@ -1,11 +1,7 @@
 package provider
 
 import (
-	"bytes"
 	"context"
-	"io"
-	"net/http"
-	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -133,44 +129,4 @@ func readInstance(ctx context.Context, client *contabo.ClientWithResponses, id i
 		return contabo.InstanceResponse{}, err
 	}
 	return one(reply.JSON200, func(e *contabo.FindInstanceResponse) []contabo.InstanceResponse { return e.Data })
-}
-
-// toleratingNoCancelDate returns a client that can read a server nobody has
-// cancelled. The description demands a cancel date but allows an empty one,
-// and the generated client fails on an empty date, which would make every
-// ordinary server unreadable. An empty or null date becomes year 1, which is
-// what cancelDate takes for "not cancelled".
-func toleratingNoCancelDate(client *contabo.ClientWithResponses) *contabo.ClientWithResponses {
-	if client == nil {
-		return nil
-	}
-	plain, ok := client.ClientInterface.(*contabo.Client)
-	if !ok {
-		return client
-	}
-	tolerant := *plain
-	tolerant.Client = cancelDateFiller{plain.Client}
-	return &contabo.ClientWithResponses{ClientInterface: &tolerant}
-}
-
-type cancelDateFiller struct{ next contabo.HttpRequestDoer }
-
-// Inside a text value the quotes would be escaped, so this matches the field
-// only.
-var noCancelDate = regexp.MustCompile(`"cancelDate"\s*:\s*(""|null)`)
-
-func (f cancelDateFiller) Do(req *http.Request) (*http.Response, error) {
-	resp, err := f.next.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	body, err := io.ReadAll(resp.Body)
-	_ = resp.Body.Close()
-	if err != nil {
-		return nil, err
-	}
-	body = noCancelDate.ReplaceAll(body, []byte(`"cancelDate":"0001-01-01"`))
-	resp.Body = io.NopCloser(bytes.NewReader(body))
-	resp.ContentLength = int64(len(body))
-	return resp, nil
 }

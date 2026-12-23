@@ -510,9 +510,9 @@ func TestAMissingCancelDateIsReadAsNotCancelled(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := readInstance(t.Context(), plain, 7); err == nil {
-			t.Error("the generated client reads an empty date now; toleratingNoCancelDate is no longer needed")
+			t.Error("the generated client reads an empty date now; withCancelDates is no longer needed")
 		}
-		got, err := readInstance(t.Context(), toleratingNoCancelDate(plain), 7)
+		got, err := readInstance(t.Context(), withCancelDates(plain), 7)
 		if err != nil {
 			t.Fatal(err)
 		}

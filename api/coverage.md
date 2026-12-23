@@ -143,14 +143,14 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Object Storages
 
-- `GET /v1/data-centers` (retrieveDataCenterList): **not yet used**
-- `GET /v1/object-storages` (retrieveObjectStorageList): **not yet used**
-- `POST /v1/object-storages` (createObjectStorage): **not yet used**
-- `GET /v1/object-storages/{objectStorageId}` (retrieveObjectStorage): **not yet used**
-- `PATCH /v1/object-storages/{objectStorageId}` (updateObjectStorage): **not yet used**
-- `PATCH /v1/object-storages/{objectStorageId}/cancel` (CancelObjectStorage): **not yet used**
-- `POST /v1/object-storages/{objectStorageId}/resize` (upgradeObjectStorage): **not yet used**
-- `GET /v1/object-storages/{objectStorageId}/stats` (retrieveObjectStoragesStats): **not yet used**
+- `GET /v1/data-centers` (retrieveDataCenterList): `data_center_data_source`
+- `GET /v1/object-storages` (retrieveObjectStorageList): `object_storage_data_source`
+- `POST /v1/object-storages` (createObjectStorage): `object_storage_resource`
+- `GET /v1/object-storages/{objectStorageId}` (retrieveObjectStorage): `object_storage`
+- `PATCH /v1/object-storages/{objectStorageId}` (updateObjectStorage): `object_storage_resource`
+- `PATCH /v1/object-storages/{objectStorageId}/cancel` (CancelObjectStorage): `object_storage_resource`
+- `POST /v1/object-storages/{objectStorageId}/resize` (upgradeObjectStorage): `object_storage_resource`
+- `GET /v1/object-storages/{objectStorageId}/stats` (retrieveObjectStoragesStats): `object_storage_stats_data_source`
 
 ## Object Storages Audits
 
@@ -266,9 +266,9 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Users Object Storage Credentials
 
-- `GET /v1/users/{userId}/object-storages/credentials` (listObjectStorageCredentials): **not yet used**
-- `GET /v1/users/{userId}/object-storages/{objectStorageId}/credentials/{credentialId}` (getObjectStorageCredentials): **not yet used**
-- `PATCH /v1/users/{userId}/object-storages/{objectStorageId}/credentials/{credentialId}` (regenerateObjectStorageCredentials): **not yet used**
+- `GET /v1/users/{userId}/object-storages/credentials` (listObjectStorageCredentials): `object_storage_credential_data_source`
+- `GET /v1/users/{userId}/object-storages/{objectStorageId}/credentials/{credentialId}` (getObjectStorageCredentials): `object_storage_credential`
+- `PATCH /v1/users/{userId}/object-storages/{objectStorageId}/credentials/{credentialId}` (regenerateObjectStorageCredentials): `object_storage_credential_regeneration_resource`
 
 ## VIP
 
@@ -281,4 +281,4 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-89 of 163 operations are used.
+100 of 163 operations are used.

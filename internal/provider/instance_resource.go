@@ -57,7 +57,7 @@ func newInstanceResource() resource.Resource { return &instanceResource{} }
 
 func (r *instanceResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.resourceClient.Configure(ctx, req, resp)
-	r.client = toleratingNoCancelDate(r.client)
+	r.client = withCancelDates(r.client)
 }
 
 type instanceResourceModel struct {

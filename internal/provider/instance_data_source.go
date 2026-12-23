@@ -21,7 +21,7 @@ type instanceDataClient struct{ dataSourceClient }
 
 func (d *instanceDataClient) Configure(ctx context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	d.dataSourceClient.Configure(ctx, req, resp)
-	d.client = toleratingNoCancelDate(d.client)
+	d.client = withCancelDates(d.client)
 }
 
 // The texts both the resource and the data sources use.
