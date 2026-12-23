@@ -2,7 +2,7 @@
 # with. Raising it can rename generated types, so regenerate and run the tests.
 OAPI_CODEGEN = github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
-.PHONY: build test lint generate coverage update-api install
+.PHONY: build test lint generate coverage docs update-api install
 
 build:
 	go build ./...
@@ -22,6 +22,10 @@ generate:
 # Rewrites api/coverage.md, the list of which object calls which operation.
 coverage:
 	go test ./internal/provider -run TestEveryOperationIsUsed -count=1 -update
+
+# Rewrites docs/ from the schema and examples/. Needs tofu.
+docs:
+	scripts/docs.sh
 
 # Fetches Contabo's current API description, shows what changed and
 # regenerates the client.
