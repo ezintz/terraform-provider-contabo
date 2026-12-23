@@ -16,16 +16,23 @@ Contabo refuses to delete a role that a user still has, so take it away from its
 ## Example Usage
 
 ```terraform
-# Reads tags, and reads and changes the servers that carry the tag "web".
+# Reads the tag "web", and reads and changes the servers that carry it. Either
+# every permission of a role names tags or none does.
 resource "contabo_role" "operators" {
   name = "operators"
   permissions = [
     {
-      api_name = "/v1/tags"
-      actions  = ["READ"]
+      api_name  = "/v1/tags"
+      actions   = ["READ"]
+      resources = [contabo_tag.web.id]
     },
     {
       api_name  = "/v1/compute/instances"
+      actions   = ["READ"]
+      resources = [contabo_tag.web.id]
+    },
+    {
+      api_name  = "/v1/compute/instances/:instanceId"
       actions   = ["READ", "UPDATE"]
       resources = [contabo_tag.web.id]
     },
@@ -42,7 +49,7 @@ resource "contabo_role" "operators" {
 
 ### Optional
 
-- `access_all_resources` (Boolean) `true` lets the permissions apply to every object in the account, whatever tags are named in `resources`. `false` when left out.
+- `access_all_resources` (Boolean) `true` lets the permissions apply to every object in the account; no permission may then name tags in `resources`. `false` when left out.
 - `admin` (Boolean) **`true` allows everything** in the account, whatever `permissions` and `access_all_resources` say. `false` when left out.
 - `permissions` (Attributes Set) What the role allows, one entry per part of the API. When left out, the role has no permissions. (see [below for nested schema](#nestedatt--permissions))
 
@@ -59,11 +66,11 @@ resource "contabo_role" "operators" {
 Required:
 
 - `actions` (Set of String) What may be done: `CREATE`, `READ`, `UPDATE` and `DELETE`.
-- `api_name` (String) Part of the API, for example `/v1/compute/instances`. The data source `contabo_api_permissions` lists all of them with the actions each one knows.
+- `api_name` (String) Part of the API, in Contabo's spelling: `/v1/compute/instances` for the list of servers and ordering one, `/v1/compute/instances/:instanceId` for one server. The data source `contabo_api_permissions` lists all of them with the actions each one knows; Contabo refuses an action the part does not know.
 
 Optional:
 
-- `resources` (Set of Number) Numbers of tags. The permission then covers only objects that carry one of these tags; a tag no object carries allows nothing. Leave it out, rather than empty, to name no tags. To cover all objects, set `access_all_resources`.
+- `resources` (Set of Number) Numbers of tags. The permission then covers only objects that carry one of these tags; a tag no object carries allows nothing. Leave it out, rather than empty, to name no tags. Either every permission of a role names tags or none does: Contabo gives a permission without tags those of another. To cover all objects, set `access_all_resources`.
 
 ## Import
 

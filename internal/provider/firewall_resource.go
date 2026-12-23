@@ -148,7 +148,8 @@ func (r *firewallResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 									Computed: true,
 									Default:  stringdefault.StaticString("accept"),
 									MarkdownDescription: "What happens to traffic the rule fits. Contabo supports only `accept`, which is " +
-										"the default.",
+										"the default. Traffic that no rule accepts is dropped: Contabo ends every firewall with a rule " +
+										"of its own for that, which is not listed here.",
 									Validators: []validator.String{stringvalidator.OneOf("accept")},
 								},
 								"status": schema.StringAttribute{

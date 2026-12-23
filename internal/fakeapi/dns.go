@@ -319,10 +319,8 @@ func (s *Server) ptrRoutes() {
 	s.mux.HandleFunc("GET /v1/dns/ptrs", func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		ips := query["ips"]
-		if query.Get("customerId") == "" && len(ips) == 0 {
-			writeError(w, http.StatusBadRequest, "Either customerId or ips is required")
-			return
-		}
+		// The description calls customerId or ips required; Contabo lists
+		// every address of the account without either.
 		found := []ptrRecord{}
 		for ip, record := range s.dns.ptrs {
 			asked := len(ips) == 0 || slices.ContainsFunc(ips, func(text string) bool {

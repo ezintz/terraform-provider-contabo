@@ -42,7 +42,7 @@ resource "contabo_role" "operators" {
 resource "contabo_role" "operators" {
   name = "operators"
   permissions = [
-    { api_name = "/v1/tags", actions = ["READ"] },
+    { api_name = "/v1/tags", actions = ["READ"], resources = [7] },
     { api_name = "/v1/compute/instances", actions = ["READ", "UPDATE"], resources = [12, 7] },
   ]
 }`,
@@ -127,11 +127,31 @@ resource "contabo_user" "jane" {
 	})
 }
 
+func TestRoleForAllObjectsMayNotNameTags(t *testing.T) {
+	fake := fakeapi.New(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{{
+			Config: against(fake) + `
+resource "contabo_role" "bad" {
+  name                 = "bad"
+  access_all_resources = true
+  permissions          = [{ api_name = "/v1/tags", actions = ["READ"], resources = [7] }]
+}`,
+			ExpectError: regexp.MustCompile(`Tags in a role for all objects`),
+		}},
+	})
+	if calls := fake.Calls(); len(calls) != 0 {
+		t.Errorf("Contabo was called for an invalid configuration: %v", calls)
+	}
+}
+
 func TestRoleResourceRejectsBadValuesBeforeAnyCall(t *testing.T) {
 	for name, test := range map[string]struct{ permission, want string }{
 		"action":       {`{ api_name = "/v1/tags", actions = ["WRITE"] }`, `value must be one of`},
 		"no action":    {`{ api_name = "/v1/tags", actions = [] }`, `at least 1`},
 		"no resources": {`{ api_name = "/v1/tags", actions = ["READ"], resources = [] }`, `at least 1`},
+		"tags on some": {`{ api_name = "/v1/tags", actions = ["READ"] }, { api_name = "/v1/secrets", actions = ["READ"], resources = [7] }`, `Some permissions name tags and others none`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fake := fakeapi.New(t)

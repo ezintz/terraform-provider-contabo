@@ -131,6 +131,13 @@ func (f *firewall) setRules(rules []contabo.FirewallRuleRequest) {
 		}
 		f.Rules.Inbound = append(f.Rules.Inbound, stored)
 	}
+	// Contabo ends every firewall with this rule of its own, in this form
+	// (seen on a real account).
+	f.Rules.Inbound = append(f.Rules.Inbound, contabo.FirewallRuleResponse{
+		DisplayName: "Block all traffic", Action: contabo.FirewallRuleResponseActionDrop,
+		Status: contabo.FirewallRuleResponseStatusActive, DestPorts: []string{},
+		SrcCidr: contabo.SrcCidr{Ipv4: &[]string{}, Ipv6: &[]string{}},
+	})
 }
 
 func translated(sources *[]string) *[]string {

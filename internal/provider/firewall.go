@@ -50,6 +50,9 @@ type firewallSourcesModel struct {
 func firewallFromAPI(firewall contabo.FirewallResponse) firewallFields {
 	rules := &firewallRulesModel{Inbound: make([]firewallRuleModel, 0, len(firewall.Rules.Inbound))}
 	for _, rule := range firewall.Rules.Inbound {
+		if contabosOwn(rule) {
+			continue
+		}
 		rules.Inbound = append(rules.Inbound, firewallRuleFromAPI(rule))
 	}
 	return firewallFields{
@@ -68,6 +71,14 @@ func firewallFromAPI(firewall contabo.FirewallResponse) firewallFields {
 // firewallRuleFromAPI turns a list Contabo left out into an empty one. The
 // resource fills in the same empty lists for what a configuration leaves out,
 // so that a rule without ports or sources never shows a difference.
+// contabosOwn tells the rule Contabo adds to the end of every firewall by
+// itself: it drops whatever no rule before it accepted and is shown in the
+// panel as "Block all traffic". Nobody sent it, and kept in the state it
+// would show in every plan as a rule to remove.
+func contabosOwn(rule contabo.FirewallRuleResponse) bool {
+	return rule.Action == "drop" && rule.Protocol == "" && len(rule.DestPorts) == 0
+}
+
 func firewallRuleFromAPI(rule contabo.FirewallRuleResponse) firewallRuleModel {
 	var ipv4, ipv6 []string
 	if rule.SrcCidr.Ipv4 != nil {

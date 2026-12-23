@@ -3,12 +3,12 @@
 page_title: "contabo_ptr_records Data Source - Contabo"
 subcategory: ""
 description: |-
-  The reverse DNS names that match every filter given. Contabo requires customer_id or ips.
+  The reverse DNS names of the account's addresses, or those that match every filter given.
 ---
 
 # contabo_ptr_records (Data Source)
 
-The reverse DNS names that match every filter given. Contabo requires `customer_id` or `ips`.
+The reverse DNS names of the account's addresses, or those that match every filter given.
 
 ## Example Usage
 
@@ -23,8 +23,8 @@ data "contabo_ptr_records" "servers" {
 
 ### Optional
 
-- `customer_id` (String) Only addresses of this customer number, which every object of the account shows as `customer_id`. Required unless `ips` is given.
-- `ips` (List of String) Only these addresses. Contabo is asked once for each. Required unless `customer_id` is given.
+- `customer_id` (String) Only addresses of this customer number, which every object of the account shows as `customer_id`.
+- `ips` (List of String) Only these addresses. Contabo is asked once for each.
 - `search` (String) Only entries with this text in the address or the host name.
 - `tenant_id` (String) Only addresses of this branch of Contabo: `DE` or `INT`.
 

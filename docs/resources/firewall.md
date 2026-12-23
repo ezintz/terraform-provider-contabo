@@ -80,7 +80,7 @@ Required:
 
 Optional:
 
-- `action` (String) What happens to traffic the rule fits. Contabo supports only `accept`, which is the default.
+- `action` (String) What happens to traffic the rule fits. Contabo supports only `accept`, which is the default. Traffic that no rule accepts is dropped: Contabo ends every firewall with a rule of its own for that, which is not listed here.
 - `dest_ports` (List of String) Ports on the server, each a number or a range as text, for example `["80", "8000-8100"]`, at most 15. Not allowed for `icmp`. Contabo does not say what a `tcp` or `udp` rule without ports means; expect it to open all of them.
 - `display_name` (String) Label of the rule in Contabo's customer panel.
 - `src_cidr` (Attributes) Where the traffic may come from. Contabo does not say what a rule without any source means, but writes its own presets that way; expect it to let everyone in. To let everyone in on purpose, write `AnyIPv4` and `AnyIPv6`. (see [below for nested schema](#nestedatt--rules--inbound--src_cidr))

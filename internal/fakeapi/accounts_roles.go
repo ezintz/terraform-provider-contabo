@@ -35,7 +35,32 @@ func rolePermissions(asked []contabo.PermissionRequest) *[]contabo.PermissionRes
 		}
 		permissions = append(permissions, permission)
 	}
+	// As Contabo does: when some permissions of a role name tags and others
+	// none, those without come back with the tags of one that has some.
+	for _, with := range permissions {
+		if len(*with.Resources) == 0 {
+			continue
+		}
+		for i := range permissions {
+			if len(*permissions[i].Resources) == 0 {
+				permissions[i].Resources = with.Resources
+			}
+		}
+		break
+	}
 	return &permissions
+}
+
+// tagsWithAllResources answers as Contabo does when a role for all objects
+// names tags, and reports whether it did.
+func tagsWithAllResources(w http.ResponseWriter, all bool, asked []contabo.PermissionRequest) bool {
+	for _, p := range asked {
+		if all && p.Resources != nil && len(*p.Resources) > 0 {
+			writeError(w, http.StatusBadRequest, "accessAllResources is set to true, remove resources from all roles permissions")
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) roleRoutes() {
@@ -66,6 +91,9 @@ func (s *Server) roleRoutes() {
 		var asked []contabo.PermissionRequest
 		if body.Permissions != nil {
 			asked = *body.Permissions
+		}
+		if tagsWithAllResources(w, body.AccessAllResources, asked) {
+			return
 		}
 		created := role{
 			RoleId: s.newID(), Name: body.Name, Admin: body.Admin, AccessAllResources: body.AccessAllResources,
@@ -106,6 +134,9 @@ func (s *Server) roleRoutes() {
 			return
 		}
 		body := decode[contabo.UpdateRoleRequest](r)
+		if body.Permissions != nil && tagsWithAllResources(w, body.AccessAllResources, *body.Permissions) {
+			return
+		}
 		changed.Name, changed.Admin, changed.AccessAllResources = body.Name, body.Admin, body.AccessAllResources
 		if body.Permissions != nil {
 			changed.Permissions = rolePermissions(*body.Permissions)

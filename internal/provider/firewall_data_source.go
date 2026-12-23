@@ -129,7 +129,7 @@ func firewallRulesAttribute(description string) schema.Attribute {
 							"ipv6": schema.ListAttribute{ElementType: types.StringType, Computed: true, MarkdownDescription: "IPv6 ranges, or `AnyIPv6` for all addresses."},
 						},
 					},
-					"action":       schema.StringAttribute{Computed: true, MarkdownDescription: "What happens to traffic the rule fits: `accept`."},
+					"action":       schema.StringAttribute{Computed: true, MarkdownDescription: "What happens to traffic the rule fits: `accept`. The rule Contabo ends every firewall with, which drops the rest, is not listed."},
 					"status":       schema.StringAttribute{Computed: true, MarkdownDescription: "`active` or `inactive`. An inactive rule is on no server."},
 					"display_name": schema.StringAttribute{Computed: true, MarkdownDescription: "Label of the rule in Contabo's customer panel."},
 				}},

@@ -25,11 +25,52 @@ import (
 type roleResource struct{ resourceClient }
 
 var (
-	_ resource.ResourceWithConfigure   = (*roleResource)(nil)
-	_ resource.ResourceWithImportState = (*roleResource)(nil)
+	_ resource.ResourceWithConfigure      = (*roleResource)(nil)
+	_ resource.ResourceWithImportState    = (*roleResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*roleResource)(nil)
 )
 
 func newRoleResource() resource.Resource { return &roleResource{} }
+
+// ValidateConfig refuses the two ways of naming tags that Contabo does not
+// keep as written (both seen on the real API). A role for all
+// objects that names tags is refused with 400. In a role where some
+// permissions name tags and others none, those without come back with the
+// tags of another permission, so the plan would never match what was applied.
+func (r *roleResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var all types.Bool
+	var permissions types.Set
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("access_all_resources"), &all)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("permissions"), &permissions)...)
+	if resp.Diagnostics.HasError() || all.IsUnknown() || permissions.IsUnknown() || permissions.IsNull() {
+		return
+	}
+	tagged, untagged := 0, 0
+	for _, element := range permissions.Elements() {
+		permission, ok := element.(types.Object)
+		if !ok || permission.IsUnknown() {
+			return
+		}
+		switch resources := permission.Attributes()["resources"]; {
+		case resources == nil || resources.IsUnknown():
+			return
+		case resources.IsNull():
+			untagged++
+		default:
+			tagged++
+		}
+	}
+	switch {
+	case all.ValueBool() && tagged > 0:
+		resp.Diagnostics.AddAttributeError(path.Root("permissions"), "Tags in a role for all objects",
+			"With access_all_resources = true Contabo refuses a role whose permissions name tags in resources. "+
+				"Remove resources from every permission, or set access_all_resources to false.")
+	case !all.ValueBool() && tagged > 0 && untagged > 0:
+		resp.Diagnostics.AddAttributeError(path.Root("permissions"), "Some permissions name tags and others none",
+			"Contabo gives a permission without resources the tags of another permission of the same role, so "+
+				"it would not stay as written. Name the tags in resources of every permission, or of none.")
+	}
+}
 
 func (r *roleResource) Metadata(_ context.Context, _ resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = "contabo_role"
@@ -69,8 +110,8 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				Optional: true,
 				Computed: true,
 				Default:  booldefault.StaticBool(false),
-				MarkdownDescription: "`true` lets the permissions apply to every object in the account, whatever tags are " +
-					"named in `resources`. `false` when left out.",
+				MarkdownDescription: "`true` lets the permissions apply to every object in the account; no permission may " +
+					"then name tags in `resources`. `false` when left out.",
 			},
 			"permissions": schema.SetNestedAttribute{
 				Optional:            true,
@@ -80,8 +121,10 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 					"api_name": schema.StringAttribute{
 						Required: true,
-						MarkdownDescription: "Part of the API, for example `/v1/compute/instances`. The data source " +
-							"`contabo_api_permissions` lists all of them with the actions each one knows.",
+						MarkdownDescription: "Part of the API, in Contabo's spelling: `/v1/compute/instances` for the list of " +
+							"servers and ordering one, `/v1/compute/instances/:instanceId` for one server. The data source " +
+							"`contabo_api_permissions` lists all of them with the actions each one knows; Contabo refuses " +
+							"an action the part does not know.",
 						Validators: []validator.String{stringvalidator.LengthBetween(1, 255)},
 					},
 					"actions": schema.SetAttribute{
@@ -98,7 +141,8 @@ func (r *roleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 						Optional:    true,
 						MarkdownDescription: "Numbers of tags. The permission then covers only objects that carry one of these " +
 							"tags; a tag no object carries allows nothing. Leave it out, rather than empty, to name no tags. " +
-							"To cover all objects, set `access_all_resources`.",
+							"Either every permission of a role names tags or none does: Contabo gives a permission without " +
+							"tags those of another. To cover all objects, set `access_all_resources`.",
 						Validators: []validator.Set{
 							setvalidator.SizeAtLeast(1),
 							setvalidator.ValueInt64sAre(int64validator.AtLeast(1)),

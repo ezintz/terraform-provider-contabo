@@ -115,7 +115,7 @@ Read-Only:
 
 Read-Only:
 
-- `action` (String) What happens to traffic the rule fits: `accept`.
+- `action` (String) What happens to traffic the rule fits: `accept`. The rule Contabo ends every firewall with, which drops the rest, is not listed.
 - `dest_ports` (List of String) Ports on the server, each a number or a range such as `8000-8100`.
 - `display_name` (String) Label of the rule in Contabo's customer panel.
 - `protocol` (String) `tcp`, `udp`, `icmp`, or an empty text for any protocol.

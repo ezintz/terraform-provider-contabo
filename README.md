@@ -4,12 +4,17 @@ Manages what [Contabo's API](https://api.contabo.com/) offers from
 [OpenTofu](https://opentofu.org): servers, snapshots, images, firewalls, private
 networks, object storage, DNS, domains, users and roles.
 
-> **Not released yet, and not yet run against Contabo itself.** Every one of the
-> 163 operations of Contabo's API is called by a resource, a data source or an
-> ephemeral resource ([api/coverage.md](api/coverage.md) lists which), and each
-> is tested against a stand-in that checks requests and answers against
-> Contabo's own API description. Where that description is silent or wrong, the
-> provider follows a guess that only the real API can confirm.
+> **Not released yet.** Every one of the 163 operations of Contabo's API is
+> called by a resource, a data source or an ephemeral resource
+> ([api/coverage.md](api/coverage.md) lists which), and each is tested against a
+> stand-in that checks requests and answers against Contabo's API description.
+>
+> Against a real account: every data source that reads was
+> run; a server, a firewall, a DNS zone, an object storage, a reverse DNS name,
+> a role and a user were imported with no change planned; tags, secrets, an
+> unassigned firewall and roles were created, changed and deleted. Not yet run
+> against the real API: writing DNS records and reverse DNS names, users,
+> domains, troubleshooting runs, and everything that orders or cancels.
 
 This provider is built and tested for OpenTofu 1.11 and later only. Terraform is
 neither tested nor supported. The word appears in the repository name and in the

@@ -7,7 +7,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -79,13 +78,13 @@ func (d *ptrRecordsDataSource) Metadata(_ context.Context, _ datasource.Metadata
 
 func (d *ptrRecordsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "The reverse DNS names that match every filter given. Contabo requires `customer_id` or `ips`.",
+		MarkdownDescription: "The reverse DNS names of the account's addresses, or those that match every filter given.",
 		Attributes: map[string]schema.Attribute{
 			"customer_id": schema.StringAttribute{
 				Optional: true,
-				MarkdownDescription: "Only addresses of this customer number, which every object of the account shows as " +
-					"`customer_id`. Required unless `ips` is given.",
-				Validators: []validator.String{stringvalidator.AtLeastOneOf(path.MatchRoot("ips"))},
+				// Contabo's description calls this or ips required; the API
+				// lists all addresses of the account without either.
+				MarkdownDescription: "Only addresses of this customer number, which every object of the account shows as `customer_id`.",
 			},
 			"tenant_id": schema.StringAttribute{
 				Optional:            true,
@@ -95,7 +94,7 @@ func (d *ptrRecordsDataSource) Schema(_ context.Context, _ datasource.SchemaRequ
 			"ips": schema.ListAttribute{
 				Optional:            true,
 				ElementType:         types.StringType,
-				MarkdownDescription: "Only these addresses. Contabo is asked once for each. Required unless `customer_id` is given.",
+				MarkdownDescription: "Only these addresses. Contabo is asked once for each.",
 				Validators: []validator.List{
 					listvalidator.SizeAtLeast(1),
 					listvalidator.UniqueValues(),

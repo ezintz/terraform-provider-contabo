@@ -133,10 +133,6 @@ func TestPTRRecordRejectsBadValuesBeforeAnyCall(t *testing.T) {
 			ExpectError: regexp.MustCompile(problem),
 		})
 	}
-	steps = append(steps, resource.TestStep{
-		Config:      against(fake) + `data "contabo_ptr_records" "all" {}`,
-		ExpectError: regexp.MustCompile(`(?s)At least one`),
-	})
 	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
 	if calls := fake.Calls(); len(calls) != 0 {
 		t.Errorf("Contabo was called for an invalid configuration: %v", calls)
@@ -157,7 +153,8 @@ func TestPTRRecordDataSources(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config: against(fake) + `
-data "contabo_ptr_records" "all" {
+data "contabo_ptr_records" "all" {}
+data "contabo_ptr_records" "mine" {
   customer_id = "54321"
   tenant_id   = "DE"
 }
@@ -169,6 +166,7 @@ data "contabo_ptr_records" "org" {
 data "contabo_ptr_record" "one" { ip = "2001:db8::1" }`,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.contabo_ptr_records.all", "ptr_records.#", "5"),
+					resource.TestCheckResourceAttr("data.contabo_ptr_records.mine", "ptr_records.#", "5"),
 					resource.TestCheckResourceAttr("data.contabo_ptr_records.some", "ptr_records.#", "2"),
 					resource.TestCheckResourceAttr("data.contabo_ptr_records.some", "ptr_records.0.ip", "2001:db8::1"),
 					resource.TestCheckResourceAttr("data.contabo_ptr_records.some", "ptr_records.1.ptr", "c.example.org"),
