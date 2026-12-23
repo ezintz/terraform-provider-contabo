@@ -25,20 +25,20 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## DNS
 
-- `GET /v1/dns/ptrs` (retrievePtrRecordsList): **not yet used**
-- `POST /v1/dns/ptrs` (createPtrRecord): **not yet used**
-- `DELETE /v1/dns/ptrs/{ipAddress}` (deletePtrRecord): **not yet used**
-- `GET /v1/dns/ptrs/{ipAddress}` (retrievePtrRecord): **not yet used**
-- `PUT /v1/dns/ptrs/{ipAddress}` (updatePtrRecord): **not yet used**
-- `GET /v1/dns/zones` (retrieveDnsZonesList): **not yet used**
-- `POST /v1/dns/zones` (createDnsZone): **not yet used**
-- `DELETE /v1/dns/zones/{zoneName}` (deleteDnsZone): **not yet used**
-- `GET /v1/dns/zones/{zoneName}` (retrieveDnsZone): **not yet used**
-- `GET /v1/dns/zones/{zoneName}/records` (retrieveDnsZoneRecordsList): **not yet used**
-- `POST /v1/dns/zones/{zoneName}/records` (createDnsZoneRecord): **not yet used**
-- `DELETE /v1/dns/zones/{zoneName}/records/bulk` (bulkDeleteDnsZoneRecords): **not yet used**
-- `DELETE /v1/dns/zones/{zoneName}/records/{recordId}` (deleteDnsZoneRecord): **not yet used**
-- `PATCH /v1/dns/zones/{zoneName}/records/{recordId}` (updateDnsZoneRecord): **not yet used**
+- `GET /v1/dns/ptrs` (retrievePtrRecordsList): `ptr_record_data_source`
+- `POST /v1/dns/ptrs` (createPtrRecord): `ptr_record_resource`
+- `DELETE /v1/dns/ptrs/{ipAddress}` (deletePtrRecord): `ptr_record_resource`
+- `GET /v1/dns/ptrs/{ipAddress}` (retrievePtrRecord): `ptr_record`
+- `PUT /v1/dns/ptrs/{ipAddress}` (updatePtrRecord): `ptr_record_resource`
+- `GET /v1/dns/zones` (retrieveDnsZonesList): `dns_zone_data_source`
+- `POST /v1/dns/zones` (createDnsZone): `dns_zone_resource`
+- `DELETE /v1/dns/zones/{zoneName}` (deleteDnsZone): `dns_zone_resource`
+- `GET /v1/dns/zones/{zoneName}` (retrieveDnsZone): `dns_zone`
+- `GET /v1/dns/zones/{zoneName}/records` (retrieveDnsZoneRecordsList): `dns_record`
+- `POST /v1/dns/zones/{zoneName}/records` (createDnsZoneRecord): `dns_record`
+- `DELETE /v1/dns/zones/{zoneName}/records/bulk` (bulkDeleteDnsZoneRecords): `dns_records_resource`
+- `DELETE /v1/dns/zones/{zoneName}/records/{recordId}` (deleteDnsZoneRecord): `dns_record_resource`
+- `PATCH /v1/dns/zones/{zoneName}/records/{recordId}` (updateDnsZoneRecord): `dns_record`
 
 ## DNS Audits
 
@@ -281,4 +281,4 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-39 of 163 operations are used.
+53 of 163 operations are used.
