@@ -187,7 +187,7 @@ func TestDomainQuestions(t *testing.T) {
 	fake.AddDomain("example.com", "CA1O1")
 	fake.AddDomain("unsigned.com", "CA1O1")
 	fake.MakeDomainUnavailable("taken.com")
-	tag, address := float32(2371), "203.0.113.10"
+	tag, address := float64(2371), "203.0.113.10"
 	fake.PublishDNSSECKeys(contabo.DomainDnsSecLookupResponse{
 		Domain: "example.com", Status: "KEYS_FOUND",
 		Keys: []contabo.DomainDnsSecLookupKeyResponse{{

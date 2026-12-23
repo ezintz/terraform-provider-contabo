@@ -47,23 +47,23 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Domains
 
-- `GET /v1/domains` (listDomains): **not yet used**
-- `POST /v1/domains` (orderDomain): **not yet used**
-- `GET /v1/domains/pending-actions` (listPendingActions): **not yet used**
-- `GET /v1/domains/suggestions` (suggestDomains): **not yet used**
-- `GET /v1/domains/tlds/contact-requirements` (listDomainTldContactRequirements): **not yet used**
-- `GET /v1/domains/tlds/{tld}/contact-requirements` (getDomainTldContactRequirements): **not yet used**
-- `GET /v1/domains/{domain}` (retrieveDomain): **not yet used**
-- `PATCH /v1/domains/{domain}` (updateDomain): **not yet used**
-- `POST /v1/domains/{domain}/cancel` (cancelDomain): **not yet used**
-- `DELETE /v1/domains/{domain}/dns-sec` (removeDnsSecKeys): **not yet used**
-- `PUT /v1/domains/{domain}/dns-sec` (setDnsSecKeys): **not yet used**
-- `GET /v1/domains/{domain}/dns-sec/lookup` (lookupDnsSecKeys): **not yet used**
-- `POST /v1/domains/{domain}/generate-auth-code` (getAuthCode): **not yet used**
-- `POST /v1/domains/{domain}/revoke-cancellation` (revokeCancelDomain): **not yet used**
-- `DELETE /v1/domains/{domain}/transfer-out` (revokeDomainTransferOut): **not yet used**
-- `POST /v1/domains/{domain}/transfer-out` (confirmDomainTransferOut): **not yet used**
-- `POST /v1/registries-domains/{domain}/check-availability` (validateDomainAvailability): **not yet used**
+- `GET /v1/domains` (listDomains): `domain_data_source`
+- `POST /v1/domains` (orderDomain): `domain_resource`
+- `GET /v1/domains/pending-actions` (listPendingActions): `domain_questions_data_source`
+- `GET /v1/domains/suggestions` (suggestDomains): `domain_questions_data_source`
+- `GET /v1/domains/tlds/contact-requirements` (listDomainTldContactRequirements): `domain_tld_data_source`
+- `GET /v1/domains/tlds/{tld}/contact-requirements` (getDomainTldContactRequirements): `domain_tld_data_source`
+- `GET /v1/domains/{domain}` (retrieveDomain): `domain`
+- `PATCH /v1/domains/{domain}` (updateDomain): `domain_resource`
+- `POST /v1/domains/{domain}/cancel` (cancelDomain): `domain_resource`
+- `DELETE /v1/domains/{domain}/dns-sec` (removeDnsSecKeys): `domain_dnssec_resource`
+- `PUT /v1/domains/{domain}/dns-sec` (setDnsSecKeys): `domain_dnssec_resource`
+- `GET /v1/domains/{domain}/dns-sec/lookup` (lookupDnsSecKeys): `domain_dnssec_keys_data_source`
+- `POST /v1/domains/{domain}/generate-auth-code` (getAuthCode): `domain_auth_code_resource`
+- `POST /v1/domains/{domain}/revoke-cancellation` (revokeCancelDomain): `domain_resource`
+- `DELETE /v1/domains/{domain}/transfer-out` (revokeDomainTransferOut): `domain_transfer_out_resource`
+- `POST /v1/domains/{domain}/transfer-out` (confirmDomainTransferOut): `domain_transfer_out_resource`
+- `POST /v1/registries-domains/{domain}/check-availability` (validateDomainAvailability): `domain_questions_data_source`
 
 ## Domains Audits
 
@@ -87,12 +87,12 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Handles
 
-- `GET /v1/domains/handles` (listHandles): **not yet used**
-- `POST /v1/domains/handles` (createHandle): **not yet used**
-- `DELETE /v1/domains/handles/{handleId}` (removeHandle): **not yet used**
-- `GET /v1/domains/handles/{handleId}` (retrieveHandle): **not yet used**
-- `PUT /v1/domains/handles/{handleId}` (updateHandle): **not yet used**
-- `PATCH /v1/domains/handles/{handleId}/default` (setDefaultHandle): **not yet used**
+- `GET /v1/domains/handles` (listHandles): `domain_handle_data_source`
+- `POST /v1/domains/handles` (createHandle): `domain_handle_resource`
+- `DELETE /v1/domains/handles/{handleId}` (removeHandle): `domain_handle_resource`
+- `GET /v1/domains/handles/{handleId}` (retrieveHandle): `domain_handle`
+- `PUT /v1/domains/handles/{handleId}` (updateHandle): `domain_handle_resource`
+- `PATCH /v1/domains/handles/{handleId}/default` (setDefaultHandle): `domain_handle_resource`
 
 ## Handles Audits
 
@@ -281,4 +281,4 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-140 of 163 operations are used.
+163 of 163 operations are used.

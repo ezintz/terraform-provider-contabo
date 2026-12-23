@@ -129,7 +129,7 @@ func (d *domainSuggestionsDataSource) Read(ctx context.Context, req datasource.R
 		params.Tlds = &tlds
 	}
 	if !state.Limit.IsNull() {
-		limit := float32(state.Limit.ValueInt64())
+		limit := float64(state.Limit.ValueInt64())
 		params.Limit = &limit
 	}
 	reply, err := d.client.SuggestDomainsWithResponse(ctx, params)
