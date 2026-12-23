@@ -12,9 +12,10 @@ networks, object storage, DNS, domains, users and roles.
 > Against a real account: every data source that reads was
 > run; a server, a firewall, a DNS zone, an object storage, a reverse DNS name,
 > a role and a user were imported with no change planned; tags, secrets, an
-> unassigned firewall and roles were created, changed and deleted. Not yet run
-> against the real API: writing DNS records and reverse DNS names, users,
-> domains, troubleshooting runs, and everything that orders or cancels.
+> unassigned firewall, roles and a `TXT` record were created, changed and
+> deleted. Not yet run against the real API: writing other types of DNS records,
+> `contabo_dns_records`, reverse DNS names, users, domains, troubleshooting
+> runs, and everything that orders or cancels.
 
 This provider is built and tested for OpenTofu 1.11 and later only. Terraform is
 neither tested nor supported. The word appears in the repository name and in the
