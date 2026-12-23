@@ -113,12 +113,12 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Instance Actions
 
-- `POST /v1/compute/instances/{instanceId}/actions/rescue` (rescue): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/actions/resetPassword` (resetPasswordAction): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/actions/restart` (restart): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/actions/shutdown` (shutdown): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/actions/start` (start): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/actions/stop` (stop): **not yet used**
+- `POST /v1/compute/instances/{instanceId}/actions/rescue` (rescue): `instance_command_resource`
+- `POST /v1/compute/instances/{instanceId}/actions/resetPassword` (resetPasswordAction): `instance_command_resource`
+- `POST /v1/compute/instances/{instanceId}/actions/restart` (restart): `instance_command_resource`
+- `POST /v1/compute/instances/{instanceId}/actions/shutdown` (shutdown): `instance_resource`
+- `POST /v1/compute/instances/{instanceId}/actions/start` (start): `instance_resource`
+- `POST /v1/compute/instances/{instanceId}/actions/stop` (stop): `instance_resource`
 
 ## Instance Actions Audits
 
@@ -126,16 +126,16 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Instances
 
-- `GET /v1/compute/instances` (retrieveInstancesList): **not yet used**
-- `POST /v1/compute/instances` (createInstance): **not yet used**
-- `GET /v1/compute/instances/{instanceId}` (retrieveInstance): **not yet used**
-- `PATCH /v1/compute/instances/{instanceId}` (patchInstance): **not yet used**
-- `PUT /v1/compute/instances/{instanceId}` (reinstallInstance): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/cancel` (cancelInstance): **not yet used**
-- `GET /v1/compute/instances/{instanceId}/products/available` (retrieveAvailableInstanceProducts): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/regionChange` (requestRegionChange): **not yet used**
-- `GET /v1/compute/instances/{instanceId}/regionChange/check` (checkSetNewHost): **not yet used**
-- `POST /v1/compute/instances/{instanceId}/upgrade` (upgradeInstance): **not yet used**
+- `GET /v1/compute/instances` (retrieveInstancesList): `instance_data_source`
+- `POST /v1/compute/instances` (createInstance): `instance_resource`
+- `GET /v1/compute/instances/{instanceId}` (retrieveInstance): `instance`
+- `PATCH /v1/compute/instances/{instanceId}` (patchInstance): `instance_resource`
+- `PUT /v1/compute/instances/{instanceId}` (reinstallInstance): `instance_resource`
+- `POST /v1/compute/instances/{instanceId}/cancel` (cancelInstance): `instance_resource`
+- `GET /v1/compute/instances/{instanceId}/products/available` (retrieveAvailableInstanceProducts): `instance_products_data_source`
+- `POST /v1/compute/instances/{instanceId}/regionChange` (requestRegionChange): `instance_command_resource`
+- `GET /v1/compute/instances/{instanceId}/regionChange/check` (checkSetNewHost): `instance_data_source`
+- `POST /v1/compute/instances/{instanceId}/upgrade` (upgradeInstance): `instance_resource`
 
 ## Instances Audits
 
@@ -281,4 +281,4 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 - `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-53 of 163 operations are used.
+69 of 163 operations are used.
