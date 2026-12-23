@@ -10,8 +10,9 @@ import (
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
 
-// dnsRecord stands in for the generated DnsZoneRecordResponse, whose float64
-// cannot hold every record id.
+// dnsRecord does not use the generated type, so that an id the generated
+// client holds in a type too small is not rounded here in the same way, which
+// would hide the fault from the tests.
 type dnsRecord struct {
 	TenantID   string  `json:"tenantId"`
 	CustomerID string  `json:"customerId"`
@@ -122,8 +123,9 @@ func (s *Server) PTR(ip string) string {
 	return s.dns.ptrs[netip.MustParseAddr(ip)].Ptr
 }
 
-// newDNSRecordID returns odd ids above 2^24, which a float64 rounds to a
-// neighbour.
+// newDNSRecordID returns odd ids above 2^24. A provider that holds ids in a
+// type too small, such as a 32-bit float, rounds them to a neighbour and fails
+// its tests.
 func (s *Server) newDNSRecordID() int64 { return 1<<24 + 2*s.newID() + 1 }
 
 func (s *Server) spelledDNSRecord(zone string, record dnsRecord) dnsRecord {

@@ -27,19 +27,13 @@ type remedyModel struct {
 	CustomerID         types.String `tfsdk:"customer_id"`
 }
 
-type exactRemedy struct {
-	contabo.ExtRemedyResponse
-	RemedyID           runNumber `json:"remedyId"`
-	RemedyCollectionID runNumber `json:"remedyCollectionId"`
-}
-
-func remedyFromAPI(remedy exactRemedy) remedyModel {
+func remedyFromAPI(remedy contabo.ExtRemedyResponse) remedyModel {
 	return remedyModel{
-		ID:                 remedy.RemedyID.value(),
+		ID:                 types.Int64Value(int64(remedy.RemedyId)),
 		ObjectType:         types.StringValue(string(remedy.ObjectType)),
 		ObjectID:           types.StringValue(remedy.ObjectId),
 		RemedyTemplateID:   types.Int64Value(int64(remedy.RemedyTemplateId)),
-		RemedyCollectionID: remedy.RemedyCollectionID.orNull(),
+		RemedyCollectionID: runIDOrNull(remedy.RemedyCollectionId),
 		Status:             types.StringValue(string(remedy.Status)),
 		Name:               types.StringValue(remedy.Name),
 		Note:               types.StringValue(string(remedy.Note)),
@@ -53,8 +47,12 @@ func remedyFromAPI(remedy exactRemedy) remedyModel {
 	}
 }
 
-func readRemedy(ctx context.Context, client *contabo.ClientWithResponses, id types.Int64) (exactRemedy, error) {
-	return oneRun[exactRemedy](body(client.GetExtRemedyWithResponse(ctx, 0, &contabo.GetExtRemedyParams{}, runPath(id))))
+func readRemedy(ctx context.Context, client *contabo.ClientWithResponses, id types.Int64) (contabo.ExtRemedyResponse, error) {
+	reply, err := client.GetExtRemedyWithResponse(ctx, float64(id.ValueInt64()), &contabo.GetExtRemedyParams{})
+	if err != nil {
+		return contabo.ExtRemedyResponse{}, err
+	}
+	return one(reply.JSON200, func(e *contabo.ExtRemediesGetResponse) []contabo.ExtRemedyResponse { return e.Data })
 }
 
 func remedyAttributes(idGiven bool) map[string]dataschema.Attribute {

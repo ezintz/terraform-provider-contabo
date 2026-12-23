@@ -19,11 +19,9 @@ type objectStorageCredentialModel struct {
 	CustomerID      types.String `tfsdk:"customer_id"`
 }
 
-// objectStorageCredentialFromAPI takes the id separately: the client holds it
-// as a 32-bit fraction, which is exact only up to 16,777,216.
-func objectStorageCredentialFromAPI(id int64, credential contabo.CredentialData) objectStorageCredentialModel {
+func objectStorageCredentialFromAPI(credential contabo.CredentialData) objectStorageCredentialModel {
 	return objectStorageCredentialModel{
-		ID:              types.Int64Value(id),
+		ID:              types.Int64Value(int64(credential.CredentialId)),
 		ObjectStorageID: types.StringValue(credential.ObjectStorageId),
 		DisplayName:     types.StringValue(credential.DisplayName),
 		RegionName:      types.StringValue(credential.Region),

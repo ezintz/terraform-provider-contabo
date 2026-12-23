@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -207,20 +209,21 @@ func TestFailedRemedyIsAnErrorAndRunsAgain(t *testing.T) {
 
 func TestTroubleshootingStartsInACollection(t *testing.T) {
 	fake := fakeapi.New(t)
-	// Above 2^24 and odd, so that the generated client alone would round it.
-	const collection = 1<<24 + 7
+	// Above 2^24 and odd, so that a 32-bit float anywhere on the way would
+	// round them.
+	const collection, template = 1<<24 + 7, 1<<24 + 9
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testProviders,
 		Steps: []resource.TestStep{{
 			Config: against(fake) + fmt.Sprintf(`
 resource "contabo_check" "it" {
   object_id           = "4711"
-  check_template_id   = 1
+  check_template_id   = %[2]d
   check_collection_id = %[1]d
 }
 resource "contabo_remedy" "it" {
   object_id            = "4711"
-  remedy_template_id   = 1
+  remedy_template_id   = %[2]d
   remedy_collection_id = %[1]d
 }
 data "contabo_checks" "in_it" {
@@ -230,10 +233,12 @@ data "contabo_checks" "in_it" {
 data "contabo_remedies" "in_it" {
   remedy_collection_id = contabo_remedy.it.remedy_collection_id
   depends_on           = [contabo_remedy.it]
-}`, collection),
+}`, collection, template),
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("contabo_check.it", "check_collection_id", strconv.Itoa(collection)),
 				resource.TestCheckResourceAttr("contabo_remedy.it", "remedy_collection_id", strconv.Itoa(collection)),
+				resource.TestCheckResourceAttr("data.contabo_checks.in_it", "checks.0.check_template_id", strconv.Itoa(template)),
+				resource.TestCheckResourceAttr("data.contabo_remedies.in_it", "remedies.0.remedy_template_id", strconv.Itoa(template)),
 				resource.TestCheckResourceAttrPair("data.contabo_checks.in_it", "checks.0.id", "contabo_check.it", "id"),
 				resource.TestCheckResourceAttrPair("data.contabo_remedies.in_it", "remedies.0.id", "contabo_remedy.it", "id"),
 			),
@@ -414,6 +419,27 @@ data "contabo_remedy" "one" { id = %d }`, failed),
 			},
 		},
 	})
+}
+
+// The stand-in cannot answer like this, because the description promises a
+// number for each of these fields.
+func TestRunsMayLackNumbers(t *testing.T) {
+	var check contabo.ExtCheckResponse
+	if err := json.Unmarshal([]byte(`{"checkId":12345.0,"checkCollectionId":null,"durationMs":null}`), &check); err != nil {
+		t.Fatal(err)
+	}
+	var remedy contabo.ExtRemedyResponse
+	if err := json.Unmarshal([]byte(`{"remedyId":12345.0,"remedyCollectionId":null,"durationMs":null}`), &remedy); err != nil {
+		t.Fatal(err)
+	}
+	var diags diag.Diagnostics
+	c, r := checkFromAPI(check, &diags), remedyFromAPI(remedy)
+	if diags.HasError() || c.ID.ValueInt64() != 12345 || !c.CheckCollectionID.IsNull() || c.DurationMs.ValueInt64() != 0 {
+		t.Errorf("check: %+v, %v", c, diags)
+	}
+	if r.ID.ValueInt64() != 12345 || !r.RemedyCollectionID.IsNull() || r.DurationMs.ValueInt64() != 0 {
+		t.Errorf("remedy: %+v", r)
+	}
 }
 
 func TestCancelRun(t *testing.T) {

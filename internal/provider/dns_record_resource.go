@@ -89,8 +89,8 @@ func (r *dnsRecordResource) read(ctx context.Context, known dnsRecordModel) (dns
 	}
 	return dnsRecordModel{
 		ZoneName:        known.ZoneName,
-		TenantID:        types.StringValue(record.TenantID),
-		CustomerID:      types.StringValue(record.CustomerID),
+		TenantID:        types.StringValue(record.TenantId),
+		CustomerID:      types.StringValue(record.CustomerId),
 		dnsRecordFields: known.refreshed(zone, record),
 	}, nil
 }

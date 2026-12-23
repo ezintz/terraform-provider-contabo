@@ -74,8 +74,8 @@ func (d *dnsRecordsDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		fields := dnsRecordFields{}.refreshed(state.ZoneName.ValueString(), record)
 		fields.Name = types.StringValue(record.Name)
 		state.Records = append(state.Records, dnsRecordItem{
-			TenantID:        types.StringValue(record.TenantID),
-			CustomerID:      types.StringValue(record.CustomerID),
+			TenantID:        types.StringValue(record.TenantId),
+			CustomerID:      types.StringValue(record.CustomerId),
 			dnsRecordFields: fields,
 		})
 	}

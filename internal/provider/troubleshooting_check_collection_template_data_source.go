@@ -74,7 +74,7 @@ func checkCollectionTemplateAttributes(idGiven bool) map[string]schema.Attribute
 	if idGiven {
 		id = schema.Int64Attribute{
 			Required: true, MarkdownDescription: id.MarkdownDescription,
-			Validators: []validator.Int64{int64validator.Between(1, largestTemplateID)},
+			Validators: []validator.Int64{int64validator.AtLeast(1)},
 		}
 	}
 	return map[string]schema.Attribute{
@@ -123,8 +123,14 @@ func (d *checkCollectionTemplateDataSource) Read(ctx context.Context, req dataso
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	template, err := oneRun[contabo.ExtCheckCollectionTemplateResponse](body(d.client.GetExtCheckCollectionTemplateWithResponse(ctx,
-		float64(config.ID.ValueInt64()), &contabo.GetExtCheckCollectionTemplateParams{})))
+	reply, err := d.client.GetExtCheckCollectionTemplateWithResponse(ctx, float64(config.ID.ValueInt64()), &contabo.GetExtCheckCollectionTemplateParams{})
+	if err != nil {
+		apiFailure(&resp.Diagnostics, "read the check collection template", err)
+		return
+	}
+	template, err := one(reply.JSON200, func(e *contabo.ExtCheckCollectionTemplatesGetResponse) []contabo.ExtCheckCollectionTemplateResponse {
+		return e.Data
+	})
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "read the check collection template", err)
 		return
@@ -178,7 +184,7 @@ func (d *checkCollectionTemplatesDataSource) Read(ctx context.Context, req datas
 		return
 	}
 	templates, err := contabo.All(func(page, size *int64) ([]contabo.ExtCheckCollectionTemplateResponse, contabo.PaginationMeta, error) {
-		return runAnswer[contabo.ExtCheckCollectionTemplateResponse](body(d.client.ListExtCheckCollectionTemplatesWithResponse(ctx,
+		reply, err := d.client.ListExtCheckCollectionTemplatesWithResponse(ctx,
 			&contabo.ListExtCheckCollectionTemplatesParams{
 				Page: page, Size: size,
 				ObjectType:            state.ObjectType.ValueStringPointer(),
@@ -186,7 +192,14 @@ func (d *checkCollectionTemplatesDataSource) Read(ctx context.Context, req datas
 				CreationEndTime:       runMoment(state.CreationEndTime),
 				ModificationStartTime: runMoment(state.ModificationStartTime),
 				ModificationEndTime:   runMoment(state.ModificationEndTime),
-			})))
+			})
+		if err != nil {
+			return nil, contabo.PaginationMeta{}, err
+		}
+		if reply.JSON200 == nil {
+			return nil, contabo.PaginationMeta{}, errNoData
+		}
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
 	})
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "list the check collection templates", err)

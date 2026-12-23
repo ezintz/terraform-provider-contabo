@@ -2,11 +2,7 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
-	"net/http"
-	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -95,81 +91,14 @@ var runCancelBody = contabo.CancelRequest{Status: runPtr(contabo.CancelRequestSt
 
 func runPtr[T any](v T) *T { return &v }
 
-// The API description calls the ids of runs "number", for which the generated
-// client uses float64. That is exact only up to 16,777,216, and above it the
-// client would read, or cancel, the wrong run. If Contabo counts the runs of
-// all customers together, their ids may well be that large. The functions below
-// therefore write ids into the request themselves and read them from the raw
-// answer. Ids of templates stay with the generated client and are limited to
-// what it can tell apart: a template is made by Contabo, and there are few.
-
-const largestTemplateID = 1 << 24
-
-func runPath(id types.Int64) contabo.RequestEditorFn {
-	return func(_ context.Context, req *http.Request) error {
-		req.URL.Path = path.Dir(req.URL.Path) + "/" + strconv.FormatInt(id.ValueInt64(), 10)
-		req.URL.RawPath = ""
-		return nil
-	}
-}
-
-func runQuery(name string, id types.Int64) contabo.RequestEditorFn {
-	return func(_ context.Context, req *http.Request) error {
-		if !id.IsNull() {
-			query := req.URL.Query()
-			query.Set(name, strconv.FormatInt(id.ValueInt64(), 10))
-			req.URL.RawQuery = query.Encode()
-		}
-		return nil
-	}
-}
-
-func runBody(v any) (contentType string, body io.Reader) {
-	// Only maps of texts and whole numbers are passed in, which always encode.
-	text, _ := json.Marshal(v)
-	return "application/json", strings.NewReader(string(text))
-}
-
-// runAnswer decodes the raw answer of a call into types that hold ids exactly.
-func runAnswer[T any](raw []byte, err error) ([]T, contabo.PaginationMeta, error) {
-	var answer struct {
-		Data       []T                    `json:"data"`
-		Pagination contabo.PaginationMeta `json:"_pagination"`
-	}
-	if err != nil {
-		return nil, answer.Pagination, err
-	}
-	if err := json.Unmarshal(raw, &answer); err != nil {
-		return nil, answer.Pagination, fmt.Errorf("the answer from Contabo is not what its API description promises: %w", err)
-	}
-	return answer.Data, answer.Pagination, nil
-}
-
-func oneRun[T any](raw []byte, err error) (T, error) {
-	var none T
-	items, _, err := runAnswer[T](raw, err)
-	if err != nil {
-		return none, err
-	}
-	if len(items) == 0 {
-		return none, errNoData
-	}
-	return items[0], nil
-}
-
-// runNumber is a whole number that may arrive written as 12345.0, or as null
-// where the description promises a number.
-type runNumber float64
-
-func (n runNumber) value() types.Int64 { return types.Int64Value(int64(n)) }
-
-// orNull is for the id of something that need not exist. The description marks
-// it as required all the same, so Contabo may answer 0 for "none".
-func (n runNumber) orNull() types.Int64 {
-	if n == 0 {
+// runIDOrNull is for the id of something that need not exist. The description
+// marks it as required all the same, so Contabo may answer 0 for "none", or
+// null, which decodes to 0.
+func runIDOrNull(id float64) types.Int64 {
+	if id == 0 {
 		return types.Int64Null()
 	}
-	return n.value()
+	return types.Int64Value(int64(id))
 }
 
 type remedyTemplateModel struct {
@@ -316,7 +245,7 @@ func runReadOnly(read dataschema.Attribute) schema.Attribute {
 func runTemplateIDAttribute(doc string) schema.Int64Attribute {
 	return schema.Int64Attribute{
 		Required: true, MarkdownDescription: doc,
-		Validators:    []validator.Int64{int64validator.Between(1, largestTemplateID)},
+		Validators:    []validator.Int64{int64validator.AtLeast(1)},
 		PlanModifiers: []planmodifier.Int64{int64planmodifier.RequiresReplace()},
 	}
 }
@@ -396,7 +325,7 @@ func runFilterAttributes(what string) map[string]dataschema.Attribute {
 func runTemplateIDFilter(doc string) dataschema.Int64Attribute {
 	return dataschema.Int64Attribute{
 		Optional: true, MarkdownDescription: doc,
-		Validators: []validator.Int64{int64validator.Between(1, largestTemplateID)},
+		Validators: []validator.Int64{int64validator.AtLeast(1)},
 	}
 }
 
@@ -445,8 +374,8 @@ func runEnumFilter[T ~string](text types.String) *T {
 	return runPtr(T(text.ValueString()))
 }
 
-func runTemplateFilter(id types.Int64) *float64 {
-	if id.IsNull() {
+func runIDPointer(id types.Int64) *float64 {
+	if id.IsNull() || id.IsUnknown() {
 		return nil
 	}
 	return runPtr(float64(id.ValueInt64()))
