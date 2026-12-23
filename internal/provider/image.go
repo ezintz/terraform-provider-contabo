@@ -57,7 +57,7 @@ func imageFromAPI(image contabo.ImageResponse) imageModel {
 
 // imageMegabytes goes through text because the client holds sizes in 32 bits: a
 // direct conversion turns 1024.3 into 1024.300048828125.
-func imageMegabytes(size float32) types.Float64 {
+func imageMegabytes(size float64) types.Float64 {
 	exact, _ := strconv.ParseFloat(strconv.FormatFloat(float64(size), 'g', -1, 32), 64)
 	return types.Float64Value(exact)
 }

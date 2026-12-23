@@ -96,7 +96,7 @@ var runCancelBody = contabo.CancelRequest{Status: runPtr(contabo.CancelRequestSt
 func runPtr[T any](v T) *T { return &v }
 
 // The API description calls the ids of runs "number", for which the generated
-// client uses float32. That is exact only up to 16,777,216, and above it the
+// client uses float64. That is exact only up to 16,777,216, and above it the
 // client would read, or cancel, the wrong run. If Contabo counts the runs of
 // all customers together, their ids may well be that large. The functions below
 // therefore write ids into the request themselves and read them from the raw
@@ -445,9 +445,9 @@ func runEnumFilter[T ~string](text types.String) *T {
 	return runPtr(T(text.ValueString()))
 }
 
-func runTemplateFilter(id types.Int64) *float32 {
+func runTemplateFilter(id types.Int64) *float64 {
 	if id.IsNull() {
 		return nil
 	}
-	return runPtr(float32(id.ValueInt64()))
+	return runPtr(float64(id.ValueInt64()))
 }

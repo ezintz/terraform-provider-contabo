@@ -58,7 +58,7 @@ type instanceProductModel struct {
 
 // decimal widens a price by way of its text: a direct conversion would turn
 // 4.99 into 4.989999771118164.
-func decimal(n *float32) types.Float64 {
+func decimal(n *float64) types.Float64 {
 	if n == nil {
 		return types.Float64Null()
 	}

@@ -70,7 +70,7 @@ func (r *checkCollectionResource) Create(ctx context.Context, req resource.Creat
 		&contabo.StartExtCheckCollectionParams{}, contabo.BaseCheckCollectionCreateRequest{
 			ObjectType:                contabo.BaseCheckCollectionCreateRequestObjectType(plan.ObjectType.ValueString()),
 			ObjectId:                  plan.ObjectID.ValueString(),
-			CheckCollectionTemplateId: float32(plan.CheckCollectionTemplateID.ValueInt64()),
+			CheckCollectionTemplateId: float64(plan.CheckCollectionTemplateID.ValueInt64()),
 		})))
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the check collection", err)

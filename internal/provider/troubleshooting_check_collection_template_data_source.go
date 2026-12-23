@@ -124,7 +124,7 @@ func (d *checkCollectionTemplateDataSource) Read(ctx context.Context, req dataso
 		return
 	}
 	template, err := oneRun[contabo.ExtCheckCollectionTemplateResponse](body(d.client.GetExtCheckCollectionTemplateWithResponse(ctx,
-		float32(config.ID.ValueInt64()), &contabo.GetExtCheckCollectionTemplateParams{})))
+		float64(config.ID.ValueInt64()), &contabo.GetExtCheckCollectionTemplateParams{})))
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "read the check collection template", err)
 		return

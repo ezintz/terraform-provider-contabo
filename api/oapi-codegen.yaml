@@ -11,3 +11,12 @@ output-options:
   # default. Contabo names its own schemas the same way (CreateInstanceResponse
   # is both), and the two would be declared twice.
   response-type-suffix: Reply
+  # Contabo types some ids as a plain "number", which the generator turns
+  # into a 32-bit float by default. Such a float is exact only up to
+  # 16,777,216; a larger id would be rounded to a neighbouring one, and the
+  # wrong object read, changed or deleted. A 64-bit float is exact far beyond
+  # any id.
+  type-mapping:
+    number:
+      default:
+        type: float64

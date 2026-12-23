@@ -10,7 +10,7 @@ import (
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
 
-// dnsRecord stands in for the generated DnsZoneRecordResponse, whose float32
+// dnsRecord stands in for the generated DnsZoneRecordResponse, whose float64
 // cannot hold every record id.
 type dnsRecord struct {
 	TenantID   string  `json:"tenantId"`
@@ -18,12 +18,12 @@ type dnsRecord struct {
 	RecordID   int64   `json:"recordId"`
 	Name       string  `json:"name"`
 	Type       string  `json:"type"`
-	TTL        float32 `json:"ttl"`
-	Prio       float32 `json:"prio"`
+	TTL        float64 `json:"ttl"`
+	Prio       float64 `json:"prio"`
 	Data       string  `json:"data"`
-	Port       float32 `json:"port"`
-	Weight     float32 `json:"weight"`
-	Flag       float32 `json:"flag"`
+	Port       float64 `json:"port"`
+	Weight     float64 `json:"weight"`
+	Flag       float64 `json:"flag"`
 	Tag        string  `json:"tag"`
 }
 
@@ -122,7 +122,7 @@ func (s *Server) PTR(ip string) string {
 	return s.dns.ptrs[netip.MustParseAddr(ip)].Ptr
 }
 
-// newDNSRecordID returns odd ids above 2^24, which a float32 rounds to a
+// newDNSRecordID returns odd ids above 2^24, which a float64 rounds to a
 // neighbour.
 func (s *Server) newDNSRecordID() int64 { return 1<<24 + 2*s.newID() + 1 }
 
@@ -140,7 +140,7 @@ func (s *Server) spelledDNSRecord(zone string, record dnsRecord) dnsRecord {
 	return record
 }
 
-func number(n *float32) float32 {
+func number(n *float64) float64 {
 	if n == nil {
 		return 0
 	}

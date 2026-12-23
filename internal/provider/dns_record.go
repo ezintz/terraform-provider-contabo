@@ -30,7 +30,7 @@ type dnsRecordFields struct {
 }
 
 // dnsRecordAnswer replaces the generated type, which holds the record's id as
-// a float32. That is exact only up to 16,777,216; above it the id of a
+// a float64. That is exact only up to 16,777,216; above it the id of a
 // neighbouring record could come out, and that record would then be changed or
 // deleted.
 type dnsRecordAnswer struct {
@@ -157,8 +157,8 @@ func unquotedDNSText(text string) string {
 	return joined.String()
 }
 
-func dnsFloat(n types.Int64) *float32 {
-	f := float32(n.ValueInt64())
+func dnsFloat(n types.Int64) *float64 {
+	f := float64(n.ValueInt64())
 	return &f
 }
 

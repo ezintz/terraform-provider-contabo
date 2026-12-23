@@ -3080,7 +3080,7 @@ type AssignedTagResponse struct {
 	// TagId Tag's id
 	//
 	// Example: 12345
-	TagId float32 `json:"tagId"`
+	TagId float64 `json:"tagId"`
 
 	// TagName Tag's name
 	//
@@ -3111,7 +3111,7 @@ type AssignmentAuditResponse struct {
 	// Id The identifier of the audit entry.
 	//
 	// Example: 12345
-	Id float32 `json:"id"`
+	Id float64 `json:"id"`
 
 	// RequestId Request ID
 	//
@@ -3242,7 +3242,7 @@ type BaseCheckCollectionCreateRequest struct {
 	// CheckCollectionTemplateId Check Template for this check collection
 	//
 	// Example: 12345
-	CheckCollectionTemplateId float32 `json:"checkCollectionTemplateId"`
+	CheckCollectionTemplateId float64 `json:"checkCollectionTemplateId"`
 
 	// ObjectId ID of the object, to be handled
 	//
@@ -3265,12 +3265,12 @@ type BaseCheckCreateRequest struct {
 	// CheckCollectionId Check Collection for this check
 	//
 	// Example: 12345
-	CheckCollectionId *float32 `json:"checkCollectionId,omitempty"`
+	CheckCollectionId *float64 `json:"checkCollectionId,omitempty"`
 
 	// CheckTemplateId Check Template for this check
 	//
 	// Example: 12345
-	CheckTemplateId float32 `json:"checkTemplateId"`
+	CheckTemplateId float64 `json:"checkTemplateId"`
 
 	// ObjectId ID of the object, to be handled
 	//
@@ -3303,12 +3303,12 @@ type BaseRemedyCreateRequest struct {
 	// RemedyCollectionId Remedy Collection for this remedy
 	//
 	// Example: 12345
-	RemedyCollectionId *float32 `json:"remedyCollectionId,omitempty"`
+	RemedyCollectionId *float64 `json:"remedyCollectionId,omitempty"`
 
 	// RemedyTemplateId Remedy Template for this remedy
 	//
 	// Example: 12345
-	RemedyTemplateId float32 `json:"remedyTemplateId"`
+	RemedyTemplateId float64 `json:"remedyTemplateId"`
 }
 
 // BaseRemedyCreateRequestObjectType Object type to be handled
@@ -3475,12 +3475,12 @@ type CheckCollectionCheckTemplates struct {
 	// CheckId Id of the check
 	//
 	// Example: 1234
-	CheckId float32 `json:"checkId"`
+	CheckId float64 `json:"checkId"`
 
 	// CheckTemplateId Id of the check template
 	//
 	// Example: 1234
-	CheckTemplateId float32 `json:"checkTemplateId"`
+	CheckTemplateId float64 `json:"checkTemplateId"`
 
 	// CheckTemplates Nested check templates
 	CheckTemplates *[]CheckCollectionCheckTemplates `json:"checkTemplates,omitempty"`
@@ -3501,7 +3501,7 @@ type CheckCollectionTemplatesCheckTemplates struct {
 	// CheckTemplateId Id of the check template
 	//
 	// Example: 1234
-	CheckTemplateId float32 `json:"checkTemplateId"`
+	CheckTemplateId float64 `json:"checkTemplateId"`
 
 	// CheckTemplates Nested check templates
 	CheckTemplates *[]CheckCollectionTemplatesCheckTemplates `json:"checkTemplates,omitempty"`
@@ -3663,7 +3663,7 @@ type CreateDnsZoneRecordRequest struct {
 	// Flag Flag
 	//
 	// Example:
-	Flag *float32 `json:"flag,omitempty"`
+	Flag *float64 `json:"flag,omitempty"`
 
 	// Name Name, if empty the zone name will be used
 	//
@@ -3673,12 +3673,12 @@ type CreateDnsZoneRecordRequest struct {
 	// Port Port
 	//
 	// Example:
-	Port *float32 `json:"port,omitempty"`
+	Port *float64 `json:"port,omitempty"`
 
 	// Prio Prio
 	//
 	// Example: 0
-	Prio float32 `json:"prio"`
+	Prio float64 `json:"prio"`
 
 	// Tag Tag
 	//
@@ -3688,7 +3688,7 @@ type CreateDnsZoneRecordRequest struct {
 	// Ttl TTL
 	//
 	// Example: 86400
-	Ttl float32 `json:"ttl"`
+	Ttl float64 `json:"ttl"`
 
 	// Type DNS record type
 	//
@@ -3698,7 +3698,7 @@ type CreateDnsZoneRecordRequest struct {
 	// Weight Weight
 	//
 	// Example:
-	Weight *float32 `json:"weight,omitempty"`
+	Weight *float64 `json:"weight,omitempty"`
 }
 
 // CreateDnsZoneRecordRequestType DNS record type
@@ -4295,7 +4295,7 @@ type CredentialData struct {
 	// CredentialId Object Storage Credential ID
 	//
 	// Example: 12345
-	CredentialId float32 `json:"credentialId"`
+	CredentialId float64 `json:"credentialId"`
 
 	// CustomerId Your customer number
 	//
@@ -4340,7 +4340,7 @@ type CustomImagesStatsResponseData struct {
 	// CurrentImagesCount The number of existing custom images
 	//
 	// Example: 4
-	CurrentImagesCount float32 `json:"currentImagesCount"`
+	CurrentImagesCount float64 `json:"currentImagesCount"`
 
 	// CustomerId Your customer number
 	//
@@ -4350,7 +4350,7 @@ type CustomImagesStatsResponseData struct {
 	// FreeSizeMb Free disk space in MB
 	//
 	// Example: 47400
-	FreeSizeMb float32 `json:"freeSizeMb"`
+	FreeSizeMb float64 `json:"freeSizeMb"`
 
 	// TenantId Your customer tenant id
 	//
@@ -4360,12 +4360,12 @@ type CustomImagesStatsResponseData struct {
 	// TotalSizeMb Total available disk space in MB
 	//
 	// Example: 102400
-	TotalSizeMb float32 `json:"totalSizeMb"`
+	TotalSizeMb float64 `json:"totalSizeMb"`
 
 	// UsedSizeMb Used disk space in MB
 	//
 	// Example: 55000
-	UsedSizeMb float32 `json:"usedSizeMb"`
+	UsedSizeMb float64 `json:"usedSizeMb"`
 }
 
 // DataCenterResponse defines model for DataCenterResponse.
@@ -4427,7 +4427,7 @@ type DnsZoneRecordResponse struct {
 	// Flag Flag
 	//
 	// Example: 1
-	Flag float32 `json:"flag"`
+	Flag float64 `json:"flag"`
 
 	// Name Name, if empty the zone name will be used
 	//
@@ -4437,17 +4437,17 @@ type DnsZoneRecordResponse struct {
 	// Port Port
 	//
 	// Example: 1234
-	Port float32 `json:"port"`
+	Port float64 `json:"port"`
 
 	// Prio Prio
 	//
 	// Example: 0
-	Prio float32 `json:"prio"`
+	Prio float64 `json:"prio"`
 
 	// RecordId RecordId
 	//
 	// Example: 1122
-	RecordId float32 `json:"recordId"`
+	RecordId float64 `json:"recordId"`
 
 	// Tag Tag
 	//
@@ -4462,7 +4462,7 @@ type DnsZoneRecordResponse struct {
 	// Ttl TTL
 	//
 	// Example: 86400
-	Ttl float32 `json:"ttl"`
+	Ttl float64 `json:"ttl"`
 
 	// Type Type
 	//
@@ -4472,7 +4472,7 @@ type DnsZoneRecordResponse struct {
 	// Weight Weight
 	//
 	// Example: 1
-	Weight float32 `json:"weight"`
+	Weight float64 `json:"weight"`
 }
 
 // DnsZoneResponse defines model for DnsZoneResponse.
@@ -4777,7 +4777,7 @@ type DomainDnsSecErrorResponse struct {
 	// StatusCode HTTP status code
 	//
 	// Example: 400
-	StatusCode float32 `json:"statusCode"`
+	StatusCode float64 `json:"statusCode"`
 }
 
 // DomainDnsSecErrorResponseCode Machine-readable reason, for clients to pick a translation. Sent only for these reasons; any other error has no `code`. ERROR_REGISTRY_NAMESERVER_CHECK (400): the key is not published on the nameservers. ERROR_REGISTRY_REQUEST (400): the registry rejects the values. ERROR_REGISTRY_TEMPORARY (500): the registry is temporarily unavailable. DNSSEC_ALGORITHM_UNSUPPORTED (400): the key algorithm is not supported. DNSSEC_TLD_NOT_SUPPORTED (400): the TLD does not allow DNSSEC. DOMAIN_LOCKED (409): the domain is locked.
@@ -4825,12 +4825,12 @@ type DomainDnsSecLookupKeyResponse struct {
 	// Algorithm DNSSEC algorithm number
 	//
 	// Example: 13
-	Algorithm float32 `json:"algorithm"`
+	Algorithm float64 `json:"algorithm"`
 
 	// Flags DNSKEY flags: 257 for a key signing key, 256 for a zone signing key
 	//
 	// Example: 257
-	Flags float32 `json:"flags"`
+	Flags float64 `json:"flags"`
 
 	// Key The key in zone-file format. Pass it unchanged in `dnsSecKeys` of the DNSSEC PUT endpoint.
 	//
@@ -4840,12 +4840,12 @@ type DomainDnsSecLookupKeyResponse struct {
 	// KeyTag Key tag (RFC 4034 Appendix B). Not set for algorithm 1 (RSA/MD5).
 	//
 	// Example: 2371
-	KeyTag *float32 `json:"keyTag,omitempty"`
+	KeyTag *float64 `json:"keyTag,omitempty"`
 
 	// Protocol DNSKEY protocol, always 3
 	//
 	// Example: 3
-	Protocol float32 `json:"protocol"`
+	Protocol float64 `json:"protocol"`
 
 	// PublicKey Base64 encoded public key
 	//
@@ -5231,12 +5231,12 @@ type DomainTldContactRoleResponse struct {
 	// Max Maximum number of contacts of this role per domain.
 	//
 	// Example: 1
-	Max float32 `json:"max"`
+	Max float64 `json:"max"`
 
 	// Min Minimum number of contacts of this role per domain. 0 means optional.
 	//
 	// Example: 1
-	Min float32 `json:"min"`
+	Min float64 `json:"min"`
 
 	// Role Contact role: `registrant`, `admin`, `tech` or `billing`. A role not listed cannot be set for this TLD.
 	//
@@ -5285,12 +5285,12 @@ type ExtCheckCollectionResponse struct {
 	// CheckCollectionId Check collection's id
 	//
 	// Example: 12345
-	CheckCollectionId float32 `json:"checkCollectionId"`
+	CheckCollectionId float64 `json:"checkCollectionId"`
 
 	// CheckCollectionTemplateId Check Collection Template for this check collection
 	//
 	// Example: 12345
-	CheckCollectionTemplateId float32 `json:"checkCollectionTemplateId"`
+	CheckCollectionTemplateId float64 `json:"checkCollectionTemplateId"`
 
 	// CheckTemplates Check templates which are part of this collection template
 	//
@@ -5358,7 +5358,7 @@ type ExtCheckCollectionTemplateResponse struct {
 	// CheckCollectionTemplateId Check collection template's id
 	//
 	// Example: 12345
-	CheckCollectionTemplateId float32 `json:"checkCollectionTemplateId"`
+	CheckCollectionTemplateId float64 `json:"checkCollectionTemplateId"`
 
 	// CheckTemplates Check templates which are part of this collection template
 	//
@@ -5450,17 +5450,17 @@ type ExtCheckResponse struct {
 	// CheckCollectionId ID of check collection if started in scope of a collection
 	//
 	// Example: 12345
-	CheckCollectionId float32 `json:"checkCollectionId"`
+	CheckCollectionId float64 `json:"checkCollectionId"`
 
 	// CheckId Check's id
 	//
 	// Example: 12345
-	CheckId float32 `json:"checkId"`
+	CheckId float64 `json:"checkId"`
 
 	// CheckTemplateId Check Template for this check
 	//
 	// Example: 12345
-	CheckTemplateId float32 `json:"checkTemplateId"`
+	CheckTemplateId float64 `json:"checkTemplateId"`
 
 	// CreatedDate Creation date
 	//
@@ -5475,7 +5475,7 @@ type ExtCheckResponse struct {
 	// DurationMs Duration of the check in milliseconds
 	//
 	// Example: 4711
-	DurationMs float32 `json:"durationMs"`
+	DurationMs float64 `json:"durationMs"`
 
 	// Internal Is internal (not shown to the customer)
 	//
@@ -5585,7 +5585,7 @@ type ExtRemedyResponse struct {
 	// DurationMs Duration of the remedy in milliseconds
 	//
 	// Example: 4711
-	DurationMs float32 `json:"durationMs"`
+	DurationMs float64 `json:"durationMs"`
 
 	// Internal Is internal (not shown to the customer)
 	//
@@ -5625,17 +5625,17 @@ type ExtRemedyResponse struct {
 	// RemedyCollectionId ID of remedy collection if started in scope of a collection
 	//
 	// Example: 12345
-	RemedyCollectionId float32 `json:"remedyCollectionId"`
+	RemedyCollectionId float64 `json:"remedyCollectionId"`
 
 	// RemedyId Remedy's id
 	//
 	// Example: 12345
-	RemedyId float32 `json:"remedyId"`
+	RemedyId float64 `json:"remedyId"`
 
 	// RemedyTemplateId Remedy Template for this remedy
 	//
 	// Example: 12345
-	RemedyTemplateId float32 `json:"remedyTemplateId"`
+	RemedyTemplateId float64 `json:"remedyTemplateId"`
 
 	// Status Status of the handle
 	//
@@ -6571,7 +6571,7 @@ type ImageResponse struct {
 	// SizeMb Image Size in MB
 	//
 	// Example: 1024
-	SizeMb float32 `json:"sizeMb"`
+	SizeMb float64 `json:"sizeMb"`
 
 	// StandardImage Flag indicating that image is either a standard (true) or a custom image (false)
 	//
@@ -6591,7 +6591,7 @@ type ImageResponse struct {
 	// UploadedSizeMb Image Uploaded Size in MB
 	//
 	// Example: 1024
-	UploadedSizeMb float32 `json:"uploadedSizeMb"`
+	UploadedSizeMb float64 `json:"uploadedSizeMb"`
 
 	// Url URL from where the image has been downloaded / provided.
 	//
@@ -6687,7 +6687,7 @@ type InstanceProduct struct {
 	// AddonsPrice Aggregated price for all active add-ons
 	//
 	// Example: 2.02
-	AddonsPrice float32 `json:"addonsPrice"`
+	AddonsPrice float64 `json:"addonsPrice"`
 
 	// BackupAvailable The automated backup add-on can be selected for this offer
 	//
@@ -6697,7 +6697,7 @@ type InstanceProduct struct {
 	// BackupPrice Price for automated backup service
 	//
 	// Example: 0.9
-	BackupPrice float32 `json:"backupPrice"`
+	BackupPrice float64 `json:"backupPrice"`
 
 	// Category Instance's category depending on Product Id
 	//
@@ -6722,7 +6722,7 @@ type InstanceProduct struct {
 	// DiskSizeGb Disk size in GB
 	//
 	// Example: 200
-	DiskSizeGb float32 `json:"diskSizeGb"`
+	DiskSizeGb float64 `json:"diskSizeGb"`
 
 	// FrontendName Short product name intended for display in the frontend. Falls back to the full product name if no dedicated frontend name is defined.
 	//
@@ -6772,7 +6772,7 @@ type InstanceProduct struct {
 	// LocationFeePrice Additional fee applied for specific datacenter locations
 	//
 	// Example: 0
-	LocationFeePrice float32 `json:"locationFeePrice"`
+	LocationFeePrice float64 `json:"locationFeePrice"`
 
 	// Name Product name
 	//
@@ -6792,12 +6792,12 @@ type InstanceProduct struct {
 	// PriceDifferenceWithStorageExtension Price difference charged when the storage extension is selected
 	//
 	// Example: 6.02
-	PriceDifferenceWithStorageExtension *float32 `json:"priceDifferenceWithStorageExtension,omitempty"`
+	PriceDifferenceWithStorageExtension *float64 `json:"priceDifferenceWithStorageExtension,omitempty"`
 
 	// PriceDifferenceWithoutStorageExtension Price difference charged when the storage extension is not selected
 	//
 	// Example: 4.02
-	PriceDifferenceWithoutStorageExtension *float32 `json:"priceDifferenceWithoutStorageExtension,omitempty"`
+	PriceDifferenceWithoutStorageExtension *float64 `json:"priceDifferenceWithoutStorageExtension,omitempty"`
 
 	// ProductId Product ID
 	//
@@ -6807,7 +6807,7 @@ type InstanceProduct struct {
 	// RamSizeGb RAM size in GB
 	//
 	// Example: 8
-	RamSizeGb float32 `json:"ramSizeGb"`
+	RamSizeGb float64 `json:"ramSizeGb"`
 
 	// RequiredConfirmations Confirmations the customer has to accept for this offer
 	//
@@ -6827,7 +6827,7 @@ type InstanceProduct struct {
 	// StorageExtensionPrice Price for storage extension add-on
 	//
 	// Example: 1.12
-	StorageExtensionPrice float32 `json:"storageExtensionPrice"`
+	StorageExtensionPrice float64 `json:"storageExtensionPrice"`
 
 	// TenantId Tenant id
 	//
@@ -6842,17 +6842,17 @@ type InstanceProduct struct {
 	// VsOriginalPrice Original gross price without add-ons and before the upgrade discount
 	//
 	// Example: 6.5
-	VsOriginalPrice *float32 `json:"vsOriginalPrice,omitempty"`
+	VsOriginalPrice *float64 `json:"vsOriginalPrice,omitempty"`
 
 	// VsPrice Base virtual server price
 	//
 	// Example: 4.99
-	VsPrice float32 `json:"vsPrice"`
+	VsPrice float64 `json:"vsPrice"`
 
 	// WindowsPrice Additional price for Windows licensing
 	//
 	// Example: 0
-	WindowsPrice float32 `json:"windowsPrice"`
+	WindowsPrice float64 `json:"windowsPrice"`
 }
 
 // InstanceProductCategory Instance's category depending on Product Id
@@ -6980,7 +6980,7 @@ type InstanceResponse struct {
 	// DiskMb Image Disk size in MB
 	//
 	// Example: 2048
-	DiskMb float32 `json:"diskMb"`
+	DiskMb float64 `json:"diskMb"`
 
 	// DisplayName Instance display name
 	//
@@ -7044,7 +7044,7 @@ type InstanceResponse struct {
 	// RamMb Image RAM size in MB
 	//
 	// Example: 1024
-	RamMb float32 `json:"ramMb"`
+	RamMb float64 `json:"ramMb"`
 
 	// Region Instance region where the compute instance should be located.
 	//
@@ -7802,7 +7802,7 @@ type ListImageResponseData struct {
 	// SizeMb Image Size in MB
 	//
 	// Example: 1024
-	SizeMb float32 `json:"sizeMb"`
+	SizeMb float64 `json:"sizeMb"`
 
 	// StandardImage Flag indicating that image is either a standard (true) or a custom image (false)
 	//
@@ -7825,7 +7825,7 @@ type ListImageResponseData struct {
 	// UploadedSizeMb Image Uploaded Size in MB
 	//
 	// Example: 1024
-	UploadedSizeMb float32 `json:"uploadedSizeMb"`
+	UploadedSizeMb float64 `json:"uploadedSizeMb"`
 
 	// Url URL from where the image has been downloaded / provided.
 	//
@@ -7928,7 +7928,7 @@ type ListInstancesResponseData struct {
 	// DiskMb Image Disk size in MB
 	//
 	// Example: 2048
-	DiskMb float32 `json:"diskMb"`
+	DiskMb float64 `json:"diskMb"`
 
 	// DisplayName Instance display name
 	//
@@ -7992,7 +7992,7 @@ type ListInstancesResponseData struct {
 	// RamMb Image RAM size in MB
 	//
 	// Example: 1024
-	RamMb float32 `json:"ramMb"`
+	RamMb float64 `json:"ramMb"`
 
 	// Region Instance region where the compute instance should be located.
 	//
@@ -8555,22 +8555,22 @@ type PaginationMeta struct {
 	// Page Current number of page.
 	//
 	// Example: 1
-	Page float32 `json:"page"`
+	Page float64 `json:"page"`
 
 	// Size Number of elements per page.
 	//
 	// Example: 10
-	Size float32 `json:"size"`
+	Size float64 `json:"size"`
 
 	// TotalElements Number of overall matched elements.
 	//
 	// Example: 100
-	TotalElements float32 `json:"totalElements"`
+	TotalElements float64 `json:"totalElements"`
 
 	// TotalPages Overall number of pages.
 	//
 	// Example: 10
-	TotalPages float32 `json:"totalPages"`
+	TotalPages float64 `json:"totalPages"`
 }
 
 // PatchFirewallRequest defines model for PatchFirewallRequest.
@@ -8770,7 +8770,7 @@ type PrivateNetworkAuditResponse struct {
 	// PrivateNetworkId The identifier of the Private Network
 	//
 	// Example: 12345
-	PrivateNetworkId float32 `json:"privateNetworkId"`
+	PrivateNetworkId float64 `json:"privateNetworkId"`
 
 	// RequestId The requestId of the API call which led to the change.
 	//
@@ -9096,7 +9096,7 @@ type RemedyTemplateSummary struct {
 	// Id Remedy template id
 	//
 	// Example: 101
-	Id float32 `json:"id"`
+	Id float64 `json:"id"`
 
 	// Name Translation key for the remedy name. Possible values: dummy_remedy_name, success_remedy_name, fail_remedy_name, instance_restart_remedy_name, instance_firewall_detach_remedy_name, instance_live_migration_remedy_name
 	//
@@ -9162,7 +9162,7 @@ type RoleAuditResponse struct {
 	// RoleId The identifier of the role
 	//
 	// Example: 12345
-	RoleId float32 `json:"roleId"`
+	RoleId float64 `json:"roleId"`
 
 	// TenantId Customer tenant id
 	//
@@ -9275,7 +9275,7 @@ type SecretAuditResponse struct {
 	// Id The identifier of the audit entry.
 	//
 	// Example: 12345
-	Id float32 `json:"id"`
+	Id float64 `json:"id"`
 
 	// RequestId The requestId of the API call which led to the change.
 	//
@@ -9285,7 +9285,7 @@ type SecretAuditResponse struct {
 	// SecretId Secret's id
 	//
 	// Example: 12345
-	SecretId float32 `json:"secretId"`
+	SecretId float64 `json:"secretId"`
 
 	// TenantId Customer tenant id
 	//
@@ -9333,7 +9333,7 @@ type SecretResponse struct {
 	// SecretId Secret's id
 	//
 	// Example: 12345
-	SecretId float32 `json:"secretId"`
+	SecretId float64 `json:"secretId"`
 
 	// TenantId Your customer tenant id
 	//
@@ -9568,7 +9568,7 @@ type TagAuditResponse struct {
 	// Id The identifier of the audit entry.
 	//
 	// Example: 12345
-	Id float32 `json:"id"`
+	Id float64 `json:"id"`
 
 	// RequestId The requestId of the API call which led to the change.
 	//
@@ -9703,17 +9703,17 @@ type UpdateDnsZoneRecordRequest struct {
 	// Flag Flag
 	//
 	// Example:
-	Flag *float32 `json:"flag,omitempty"`
+	Flag *float64 `json:"flag,omitempty"`
 
 	// Port Port
 	//
 	// Example:
-	Port *float32 `json:"port,omitempty"`
+	Port *float64 `json:"port,omitempty"`
 
 	// Prio Prio
 	//
 	// Example: 0
-	Prio float32 `json:"prio"`
+	Prio float64 `json:"prio"`
 
 	// Tag Tag
 	//
@@ -9723,7 +9723,7 @@ type UpdateDnsZoneRecordRequest struct {
 	// Ttl TTL
 	//
 	// Example: 86400
-	Ttl float32 `json:"ttl"`
+	Ttl float64 `json:"ttl"`
 
 	// Type DNS record type
 	//
@@ -9733,7 +9733,7 @@ type UpdateDnsZoneRecordRequest struct {
 	// Weight Weight
 	//
 	// Example:
-	Weight *float32 `json:"weight,omitempty"`
+	Weight *float64 `json:"weight,omitempty"`
 }
 
 // UpdateDnsZoneRecordRequestType DNS record type
@@ -11482,7 +11482,7 @@ type SuggestDomainsParams struct {
 	Tlds *[]string `form:"tlds,omitempty" json:"tlds,omitempty"`
 
 	// Limit Maximum number of suggestions to return (1-100).
-	Limit *float32 `form:"limit,omitempty" json:"limit,omitempty"`
+	Limit *float64 `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Premium Whether to include premium-priced suggestions.
 	Premium *bool `form:"premium,omitempty" json:"premium,omitempty"`
@@ -12484,7 +12484,7 @@ type ListExtCheckCollectionsParams struct {
 	ObjectId *string `form:"objectId,omitempty" json:"objectId,omitempty"`
 
 	// CheckCollectionTemplateId Check Collection Template for this check collection
-	CheckCollectionTemplateId *float32 `form:"checkCollectionTemplateId,omitempty" json:"checkCollectionTemplateId,omitempty"`
+	CheckCollectionTemplateId *float64 `form:"checkCollectionTemplateId,omitempty" json:"checkCollectionTemplateId,omitempty"`
 
 	// ExcludeCheckStatuses Check statuses to exclude
 	ExcludeCheckStatuses *[]ListExtCheckCollectionsParamsExcludeCheckStatuses `form:"excludeCheckStatuses,omitempty" json:"excludeCheckStatuses,omitempty"`
@@ -12568,10 +12568,10 @@ type ListExtChecksParams struct {
 	Status *ListExtChecksParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// CheckCollectionId ID of check collection if started in scope of a collection
-	CheckCollectionId *float32 `form:"checkCollectionId,omitempty" json:"checkCollectionId,omitempty"`
+	CheckCollectionId *float64 `form:"checkCollectionId,omitempty" json:"checkCollectionId,omitempty"`
 
 	// CheckTemplateId Check Template for this check
-	CheckTemplateId *float32 `form:"checkTemplateId,omitempty" json:"checkTemplateId,omitempty"`
+	CheckTemplateId *float64 `form:"checkTemplateId,omitempty" json:"checkTemplateId,omitempty"`
 
 	// Page Number of page to be fetched.
 	Page *int64 `form:"page,omitempty" json:"page,omitempty"`
@@ -12646,10 +12646,10 @@ type ListExtRemediesParams struct {
 	Status *ListExtRemediesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
 	// RemedyCollectionId ID of remedy collection if started in scope of a collection
-	RemedyCollectionId *float32 `form:"remedyCollectionId,omitempty" json:"remedyCollectionId,omitempty"`
+	RemedyCollectionId *float64 `form:"remedyCollectionId,omitempty" json:"remedyCollectionId,omitempty"`
 
 	// RemedyTemplateId Remedy Template for this check
-	RemedyTemplateId *float32 `form:"remedyTemplateId,omitempty" json:"remedyTemplateId,omitempty"`
+	RemedyTemplateId *float64 `form:"remedyTemplateId,omitempty" json:"remedyTemplateId,omitempty"`
 
 	// Page Number of page to be fetched.
 	Page *int64 `form:"page,omitempty" json:"page,omitempty"`
@@ -14670,7 +14670,7 @@ type ClientInterface interface {
 	// Get a single check collection template by id.
 	//
 	// Corresponds with GET /v1/troubleshooting/check-collection-templates/{checkCollectionTemplateId} (the `GetExtCheckCollectionTemplate` operationId).
-	GetExtCheckCollectionTemplate(ctx context.Context, checkCollectionTemplateId float32, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetExtCheckCollectionTemplate(ctx context.Context, checkCollectionTemplateId float64, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListExtCheckCollections List check collections
 	//
@@ -14702,21 +14702,21 @@ type ClientInterface interface {
 	// Get a single check collection by id.
 	//
 	// Corresponds with GET /v1/troubleshooting/check-collections/{checkCollectionId} (the `GetExtCheckCollection` operationId).
-	GetExtCheckCollection(ctx context.Context, checkCollectionId float32, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetExtCheckCollection(ctx context.Context, checkCollectionId float64, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelExtCheckCollectionWithBody Cancel check collection
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-	CancelExtCheckCollectionWithBody(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelExtCheckCollectionWithBody(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelExtCheckCollection Cancel check collection
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-	CancelExtCheckCollection(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelExtCheckCollection(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListExtChecks List check
 	//
@@ -14748,21 +14748,21 @@ type ClientInterface interface {
 	// Get a single check by id.
 	//
 	// Corresponds with GET /v1/troubleshooting/checks/{checkId} (the `GetExtCheck` operationId).
-	GetExtCheck(ctx context.Context, checkId float32, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetExtCheck(ctx context.Context, checkId float64, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelExtCheckWithBody Cancel check
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-	CancelExtCheckWithBody(ctx context.Context, checkId float32, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelExtCheckWithBody(ctx context.Context, checkId float64, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelExtCheck Cancel check
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-	CancelExtCheck(ctx context.Context, checkId float32, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelExtCheck(ctx context.Context, checkId float64, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListExtRemedies List remedy
 	//
@@ -14794,21 +14794,21 @@ type ClientInterface interface {
 	// Get a single remedy by id.
 	//
 	// Corresponds with GET /v1/troubleshooting/remedies/{remedyId} (the `GetExtRemedy` operationId).
-	GetExtRemedy(ctx context.Context, remedyId float32, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetExtRemedy(ctx context.Context, remedyId float64, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelExtRemedyWithBody Cancel remedy
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-	CancelExtRemedyWithBody(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelExtRemedyWithBody(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelExtRemedy Cancel remedy
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-	CancelExtRemedy(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelExtRemedy(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RetrieveUserList List users
 	//
@@ -18008,7 +18008,7 @@ func (c *Client) ListExtCheckCollectionTemplates(ctx context.Context, params *Li
 // Get a single check collection template by id.
 //
 // Corresponds with GET /v1/troubleshooting/check-collection-templates/{checkCollectionTemplateId} (the `GetExtCheckCollectionTemplate` operationId).
-func (c *Client) GetExtCheckCollectionTemplate(ctx context.Context, checkCollectionTemplateId float32, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetExtCheckCollectionTemplate(ctx context.Context, checkCollectionTemplateId float64, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetExtCheckCollectionTemplateRequest(c.Server, checkCollectionTemplateId, params)
 	if err != nil {
 		return nil, err
@@ -18080,7 +18080,7 @@ func (c *Client) StartExtCheckCollection(ctx context.Context, params *StartExtCh
 // Get a single check collection by id.
 //
 // Corresponds with GET /v1/troubleshooting/check-collections/{checkCollectionId} (the `GetExtCheckCollection` operationId).
-func (c *Client) GetExtCheckCollection(ctx context.Context, checkCollectionId float32, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetExtCheckCollection(ctx context.Context, checkCollectionId float64, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetExtCheckCollectionRequest(c.Server, checkCollectionId, params)
 	if err != nil {
 		return nil, err
@@ -18097,7 +18097,7 @@ func (c *Client) GetExtCheckCollection(ctx context.Context, checkCollectionId fl
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-func (c *Client) CancelExtCheckCollectionWithBody(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CancelExtCheckCollectionWithBody(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelExtCheckCollectionRequestWithBody(c.Server, checkCollectionId, params, contentType, body)
 	if err != nil {
 		return nil, err
@@ -18114,7 +18114,7 @@ func (c *Client) CancelExtCheckCollectionWithBody(ctx context.Context, checkColl
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-func (c *Client) CancelExtCheckCollection(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CancelExtCheckCollection(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelExtCheckCollectionRequest(c.Server, checkCollectionId, params, body)
 	if err != nil {
 		return nil, err
@@ -18186,7 +18186,7 @@ func (c *Client) StartExtCheck(ctx context.Context, params *StartExtCheckParams,
 // Get a single check by id.
 //
 // Corresponds with GET /v1/troubleshooting/checks/{checkId} (the `GetExtCheck` operationId).
-func (c *Client) GetExtCheck(ctx context.Context, checkId float32, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetExtCheck(ctx context.Context, checkId float64, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetExtCheckRequest(c.Server, checkId, params)
 	if err != nil {
 		return nil, err
@@ -18203,7 +18203,7 @@ func (c *Client) GetExtCheck(ctx context.Context, checkId float32, params *GetEx
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-func (c *Client) CancelExtCheckWithBody(ctx context.Context, checkId float32, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CancelExtCheckWithBody(ctx context.Context, checkId float64, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelExtCheckRequestWithBody(c.Server, checkId, params, contentType, body)
 	if err != nil {
 		return nil, err
@@ -18220,7 +18220,7 @@ func (c *Client) CancelExtCheckWithBody(ctx context.Context, checkId float32, pa
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-func (c *Client) CancelExtCheck(ctx context.Context, checkId float32, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CancelExtCheck(ctx context.Context, checkId float64, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelExtCheckRequest(c.Server, checkId, params, body)
 	if err != nil {
 		return nil, err
@@ -18292,7 +18292,7 @@ func (c *Client) StartExtRemedy(ctx context.Context, params *StartExtRemedyParam
 // Get a single remedy by id.
 //
 // Corresponds with GET /v1/troubleshooting/remedies/{remedyId} (the `GetExtRemedy` operationId).
-func (c *Client) GetExtRemedy(ctx context.Context, remedyId float32, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetExtRemedy(ctx context.Context, remedyId float64, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetExtRemedyRequest(c.Server, remedyId, params)
 	if err != nil {
 		return nil, err
@@ -18309,7 +18309,7 @@ func (c *Client) GetExtRemedy(ctx context.Context, remedyId float32, params *Get
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-func (c *Client) CancelExtRemedyWithBody(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CancelExtRemedyWithBody(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelExtRemedyRequestWithBody(c.Server, remedyId, params, contentType, body)
 	if err != nil {
 		return nil, err
@@ -18326,7 +18326,7 @@ func (c *Client) CancelExtRemedyWithBody(ctx context.Context, remedyId float32, 
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-func (c *Client) CancelExtRemedy(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) CancelExtRemedy(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelExtRemedyRequest(c.Server, remedyId, params, body)
 	if err != nil {
 		return nil, err
@@ -30184,7 +30184,7 @@ func NewListExtCheckCollectionTemplatesRequest(server string, params *ListExtChe
 }
 
 // NewGetExtCheckCollectionTemplateRequest constructs an http.Request for the GetExtCheckCollectionTemplate method
-func NewGetExtCheckCollectionTemplateRequest(server string, checkCollectionTemplateId float32, params *GetExtCheckCollectionTemplateParams) (*http.Request, error) {
+func NewGetExtCheckCollectionTemplateRequest(server string, checkCollectionTemplateId float64, params *GetExtCheckCollectionTemplateParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -30504,7 +30504,7 @@ func NewStartExtCheckCollectionRequestWithBody(server string, params *StartExtCh
 }
 
 // NewGetExtCheckCollectionRequest constructs an http.Request for the GetExtCheckCollection method
-func NewGetExtCheckCollectionRequest(server string, checkCollectionId float32, params *GetExtCheckCollectionParams) (*http.Request, error) {
+func NewGetExtCheckCollectionRequest(server string, checkCollectionId float64, params *GetExtCheckCollectionParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -30589,7 +30589,7 @@ func NewGetExtCheckCollectionRequest(server string, checkCollectionId float32, p
 }
 
 // NewCancelExtCheckCollectionRequest calls the generic CancelExtCheckCollection builder with application/json body
-func NewCancelExtCheckCollectionRequest(server string, checkCollectionId float32, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody) (*http.Request, error) {
+func NewCancelExtCheckCollectionRequest(server string, checkCollectionId float64, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -30600,7 +30600,7 @@ func NewCancelExtCheckCollectionRequest(server string, checkCollectionId float32
 }
 
 // NewCancelExtCheckCollectionRequestWithBody constructs an http.Request for the CancelExtCheckCollection method, with any body, and a specified content type
-func NewCancelExtCheckCollectionRequestWithBody(server string, checkCollectionId float32, params *CancelExtCheckCollectionParams, contentType string, body io.Reader) (*http.Request, error) {
+func NewCancelExtCheckCollectionRequestWithBody(server string, checkCollectionId float64, params *CancelExtCheckCollectionParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -30934,7 +30934,7 @@ func NewStartExtCheckRequestWithBody(server string, params *StartExtCheckParams,
 }
 
 // NewGetExtCheckRequest constructs an http.Request for the GetExtCheck method
-func NewGetExtCheckRequest(server string, checkId float32, params *GetExtCheckParams) (*http.Request, error) {
+func NewGetExtCheckRequest(server string, checkId float64, params *GetExtCheckParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -30992,7 +30992,7 @@ func NewGetExtCheckRequest(server string, checkId float32, params *GetExtCheckPa
 }
 
 // NewCancelExtCheckRequest calls the generic CancelExtCheck builder with application/json body
-func NewCancelExtCheckRequest(server string, checkId float32, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody) (*http.Request, error) {
+func NewCancelExtCheckRequest(server string, checkId float64, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -31003,7 +31003,7 @@ func NewCancelExtCheckRequest(server string, checkId float32, params *CancelExtC
 }
 
 // NewCancelExtCheckRequestWithBody constructs an http.Request for the CancelExtCheck method, with any body, and a specified content type
-func NewCancelExtCheckRequestWithBody(server string, checkId float32, params *CancelExtCheckParams, contentType string, body io.Reader) (*http.Request, error) {
+func NewCancelExtCheckRequestWithBody(server string, checkId float64, params *CancelExtCheckParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31337,7 +31337,7 @@ func NewStartExtRemedyRequestWithBody(server string, params *StartExtRemedyParam
 }
 
 // NewGetExtRemedyRequest constructs an http.Request for the GetExtRemedy method
-func NewGetExtRemedyRequest(server string, remedyId float32, params *GetExtRemedyParams) (*http.Request, error) {
+func NewGetExtRemedyRequest(server string, remedyId float64, params *GetExtRemedyParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31395,7 +31395,7 @@ func NewGetExtRemedyRequest(server string, remedyId float32, params *GetExtRemed
 }
 
 // NewCancelExtRemedyRequest calls the generic CancelExtRemedy builder with application/json body
-func NewCancelExtRemedyRequest(server string, remedyId float32, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody) (*http.Request, error) {
+func NewCancelExtRemedyRequest(server string, remedyId float64, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -31406,7 +31406,7 @@ func NewCancelExtRemedyRequest(server string, remedyId float32, params *CancelEx
 }
 
 // NewCancelExtRemedyRequestWithBody constructs an http.Request for the CancelExtRemedy method, with any body, and a specified content type
-func NewCancelExtRemedyRequestWithBody(server string, remedyId float32, params *CancelExtRemedyParams, contentType string, body io.Reader) (*http.Request, error) {
+func NewCancelExtRemedyRequestWithBody(server string, remedyId float64, params *CancelExtRemedyParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -34971,7 +34971,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/troubleshooting/check-collection-templates/{checkCollectionTemplateId} (the `GetExtCheckCollectionTemplate` operationId).
-	GetExtCheckCollectionTemplateWithResponse(ctx context.Context, checkCollectionTemplateId float32, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionTemplateReply, error)
+	GetExtCheckCollectionTemplateWithResponse(ctx context.Context, checkCollectionTemplateId float64, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionTemplateReply, error)
 
 	// ListExtCheckCollectionsWithResponse List check collections
 	//
@@ -35007,21 +35007,21 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/troubleshooting/check-collections/{checkCollectionId} (the `GetExtCheckCollection` operationId).
-	GetExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float32, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionReply, error)
+	GetExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float64, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionReply, error)
 
 	// CancelExtCheckCollectionWithBodyWithResponse Cancel check collection
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-	CancelExtCheckCollectionWithBodyWithResponse(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error)
+	CancelExtCheckCollectionWithBodyWithResponse(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error)
 
 	// CancelExtCheckCollectionWithResponse Cancel check collection
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-	CancelExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error)
+	CancelExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error)
 
 	// ListExtChecksWithResponse List check
 	//
@@ -35057,21 +35057,21 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/troubleshooting/checks/{checkId} (the `GetExtCheck` operationId).
-	GetExtCheckWithResponse(ctx context.Context, checkId float32, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*GetExtCheckReply, error)
+	GetExtCheckWithResponse(ctx context.Context, checkId float64, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*GetExtCheckReply, error)
 
 	// CancelExtCheckWithBodyWithResponse Cancel check
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-	CancelExtCheckWithBodyWithResponse(ctx context.Context, checkId float32, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error)
+	CancelExtCheckWithBodyWithResponse(ctx context.Context, checkId float64, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error)
 
 	// CancelExtCheckWithResponse Cancel check
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-	CancelExtCheckWithResponse(ctx context.Context, checkId float32, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error)
+	CancelExtCheckWithResponse(ctx context.Context, checkId float64, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error)
 
 	// ListExtRemediesWithResponse List remedy
 	//
@@ -35107,21 +35107,21 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/troubleshooting/remedies/{remedyId} (the `GetExtRemedy` operationId).
-	GetExtRemedyWithResponse(ctx context.Context, remedyId float32, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*GetExtRemedyReply, error)
+	GetExtRemedyWithResponse(ctx context.Context, remedyId float64, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*GetExtRemedyReply, error)
 
 	// CancelExtRemedyWithBodyWithResponse Cancel remedy
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-	CancelExtRemedyWithBodyWithResponse(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error)
+	CancelExtRemedyWithBodyWithResponse(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error)
 
 	// CancelExtRemedyWithResponse Cancel remedy
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-	CancelExtRemedyWithResponse(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error)
+	CancelExtRemedyWithResponse(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error)
 
 	// RetrieveUserListWithResponse List users
 	//
@@ -44447,7 +44447,7 @@ func (c *ClientWithResponses) ListExtCheckCollectionTemplatesWithResponse(ctx co
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/troubleshooting/check-collection-templates/{checkCollectionTemplateId} (the `GetExtCheckCollectionTemplate` operationId).
-func (c *ClientWithResponses) GetExtCheckCollectionTemplateWithResponse(ctx context.Context, checkCollectionTemplateId float32, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionTemplateReply, error) {
+func (c *ClientWithResponses) GetExtCheckCollectionTemplateWithResponse(ctx context.Context, checkCollectionTemplateId float64, params *GetExtCheckCollectionTemplateParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionTemplateReply, error) {
 	rsp, err := c.GetExtCheckCollectionTemplate(ctx, checkCollectionTemplateId, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44507,7 +44507,7 @@ func (c *ClientWithResponses) StartExtCheckCollectionWithResponse(ctx context.Co
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/troubleshooting/check-collections/{checkCollectionId} (the `GetExtCheckCollection` operationId).
-func (c *ClientWithResponses) GetExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float32, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionReply, error) {
+func (c *ClientWithResponses) GetExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float64, params *GetExtCheckCollectionParams, reqEditors ...RequestEditorFn) (*GetExtCheckCollectionReply, error) {
 	rsp, err := c.GetExtCheckCollection(ctx, checkCollectionId, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44520,7 +44520,7 @@ func (c *ClientWithResponses) GetExtCheckCollectionWithResponse(ctx context.Cont
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-func (c *ClientWithResponses) CancelExtCheckCollectionWithBodyWithResponse(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error) {
+func (c *ClientWithResponses) CancelExtCheckCollectionWithBodyWithResponse(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error) {
 	rsp, err := c.CancelExtCheckCollectionWithBody(ctx, checkCollectionId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44533,7 +44533,7 @@ func (c *ClientWithResponses) CancelExtCheckCollectionWithBodyWithResponse(ctx c
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/troubleshooting/check-collections/{checkCollectionId} (the `CancelExtCheckCollection` operationId).
-func (c *ClientWithResponses) CancelExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float32, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error) {
+func (c *ClientWithResponses) CancelExtCheckCollectionWithResponse(ctx context.Context, checkCollectionId float64, params *CancelExtCheckCollectionParams, body CancelExtCheckCollectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckCollectionReply, error) {
 	rsp, err := c.CancelExtCheckCollection(ctx, checkCollectionId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44593,7 +44593,7 @@ func (c *ClientWithResponses) StartExtCheckWithResponse(ctx context.Context, par
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/troubleshooting/checks/{checkId} (the `GetExtCheck` operationId).
-func (c *ClientWithResponses) GetExtCheckWithResponse(ctx context.Context, checkId float32, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*GetExtCheckReply, error) {
+func (c *ClientWithResponses) GetExtCheckWithResponse(ctx context.Context, checkId float64, params *GetExtCheckParams, reqEditors ...RequestEditorFn) (*GetExtCheckReply, error) {
 	rsp, err := c.GetExtCheck(ctx, checkId, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44606,7 +44606,7 @@ func (c *ClientWithResponses) GetExtCheckWithResponse(ctx context.Context, check
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-func (c *ClientWithResponses) CancelExtCheckWithBodyWithResponse(ctx context.Context, checkId float32, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error) {
+func (c *ClientWithResponses) CancelExtCheckWithBodyWithResponse(ctx context.Context, checkId float64, params *CancelExtCheckParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error) {
 	rsp, err := c.CancelExtCheckWithBody(ctx, checkId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44619,7 +44619,7 @@ func (c *ClientWithResponses) CancelExtCheckWithBodyWithResponse(ctx context.Con
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/troubleshooting/checks/{checkId} (the `CancelExtCheck` operationId).
-func (c *ClientWithResponses) CancelExtCheckWithResponse(ctx context.Context, checkId float32, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error) {
+func (c *ClientWithResponses) CancelExtCheckWithResponse(ctx context.Context, checkId float64, params *CancelExtCheckParams, body CancelExtCheckJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtCheckReply, error) {
 	rsp, err := c.CancelExtCheck(ctx, checkId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44679,7 +44679,7 @@ func (c *ClientWithResponses) StartExtRemedyWithResponse(ctx context.Context, pa
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/troubleshooting/remedies/{remedyId} (the `GetExtRemedy` operationId).
-func (c *ClientWithResponses) GetExtRemedyWithResponse(ctx context.Context, remedyId float32, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*GetExtRemedyReply, error) {
+func (c *ClientWithResponses) GetExtRemedyWithResponse(ctx context.Context, remedyId float64, params *GetExtRemedyParams, reqEditors ...RequestEditorFn) (*GetExtRemedyReply, error) {
 	rsp, err := c.GetExtRemedy(ctx, remedyId, params, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44692,7 +44692,7 @@ func (c *ClientWithResponses) GetExtRemedyWithResponse(ctx context.Context, reme
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-func (c *ClientWithResponses) CancelExtRemedyWithBodyWithResponse(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error) {
+func (c *ClientWithResponses) CancelExtRemedyWithBodyWithResponse(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error) {
 	rsp, err := c.CancelExtRemedyWithBody(ctx, remedyId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -44705,7 +44705,7 @@ func (c *ClientWithResponses) CancelExtRemedyWithBodyWithResponse(ctx context.Co
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /v1/troubleshooting/remedies/{remedyId} (the `CancelExtRemedy` operationId).
-func (c *ClientWithResponses) CancelExtRemedyWithResponse(ctx context.Context, remedyId float32, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error) {
+func (c *ClientWithResponses) CancelExtRemedyWithResponse(ctx context.Context, remedyId float64, params *CancelExtRemedyParams, body CancelExtRemedyJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelExtRemedyReply, error) {
 	rsp, err := c.CancelExtRemedy(ctx, remedyId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err

@@ -194,7 +194,7 @@ func (s *Server) instanceRoutes() {
 
 	handle("GET /v1/compute/instances/{instanceId}/products/available", "retrieveAvailableInstanceProducts", func(w http.ResponseWriter, r *http.Request, i *instance, _ []byte) {
 		offer, yes := int64(848), true
-		difference := float32(4.02)
+		difference := float64(4.02)
 		confirmations := []string{"ip_change"}
 		writeJSON(w, http.StatusOK, wrapped(r, contabo.InstanceProduct{
 			InstanceId: i.InstanceId, ProductId: "V154", Name: "Cloud VPS 6", Category: contabo.InstanceProductCategorySsd,

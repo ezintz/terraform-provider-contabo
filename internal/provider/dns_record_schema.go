@@ -65,7 +65,7 @@ func dnsRecordAttributes(inSet bool) map[string]schema.Attribute {
 		"ttl": schema.Int64Attribute{
 			Optional: true, Computed: true, Default: int64default.StaticInt64(86400),
 			MarkdownDescription: "Seconds other name servers may keep the answer before they ask again. 86400, a day, when left out.",
-			// The generated client sends the number as a float32, which is
+			// The generated client sends the number as a float64, which is
 			// exact up to here. Resolvers cap it at a few days anyway.
 			Validators: []validator.Int64{int64validator.Between(1, 1<<24)},
 		},

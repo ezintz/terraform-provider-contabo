@@ -59,7 +59,7 @@ func (s *Server) TagImage(id string, tagID int64, tagName string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if image := s.findImage(id); image != nil {
-		image.Tags = append(image.Tags, contabo.AssignedTagResponse{TagId: float32(tagID), TagName: tagName})
+		image.Tags = append(image.Tags, contabo.AssignedTagResponse{TagId: float64(tagID), TagName: tagName})
 	}
 }
 

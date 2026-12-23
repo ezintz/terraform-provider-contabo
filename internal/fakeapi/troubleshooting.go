@@ -21,7 +21,7 @@ type troubleshootingState struct {
 	stuck      bool
 }
 
-// The generated types hold ids as float32, which cannot tell large ids apart.
+// The generated types hold ids as float64, which cannot tell large ids apart.
 // The answers are therefore built from types of the stand-in's own.
 type fakeRun struct {
 	Internal     bool      `json:"internal"`
@@ -139,7 +139,7 @@ func (s *Server) AddCheckCollectionTemplate(name string) int64 {
 		{CheckTemplateId: 4, RunConcurrent: true, IgnoreErrors: true, RemedyTemplates: &restartRemedy},
 	}
 	s.troubleshooting.templates = append(s.troubleshooting.templates, contabo.ExtCheckCollectionTemplateResponse{
-		CheckCollectionTemplateId: float32(id), Name: name, Description: "What " + name + " does",
+		CheckCollectionTemplateId: float64(id), Name: name, Description: "What " + name + " does",
 		ObjectType:     contabo.ExtCheckCollectionTemplateResponseObjectTypeVserver,
 		CheckTemplates: []contabo.CheckCollectionTemplatesCheckTemplates{{CheckTemplateId: 2, CheckTemplates: &nested}},
 		CreatedDate:    now, ModifiedDate: now, TenantId: tenantID, CustomerId: customerID,
@@ -179,7 +179,7 @@ var restartRemedy = []contabo.RemedyTemplateSummary{{
 	Id: 101, Name: "instance_restart_remedy_name", Description: "instance_restart_remedy_description",
 }}
 
-// newRunID returns odd ids above 2^24, which a float32 rounds to a neighbour,
+// newRunID returns odd ids above 2^24, which a float64 rounds to a neighbour,
 // so that a provider that lets the generated client handle them reads or
 // cancels the wrong thing and fails its tests.
 func (s *Server) newRunID() int64 { return 1<<24 + 2*s.newID() + 1 }

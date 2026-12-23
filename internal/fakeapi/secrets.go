@@ -21,7 +21,7 @@ func (s *Server) AddSecret(name, kind, value string) int64 {
 	defer s.mu.Unlock()
 	id := s.newID()
 	s.secrets.byID[id] = secret{
-		SecretId: float32(id), Name: name, Type: contabo.SecretResponseType(kind), Value: value,
+		SecretId: float64(id), Name: name, Type: contabo.SecretResponseType(kind), Value: value,
 		CreatedAt: now, UpdatedAt: now, TenantId: tenantID, CustomerId: customerID,
 	}
 	return id
@@ -64,7 +64,7 @@ func (s *Server) secretRoutes() {
 	s.mux.HandleFunc("POST /v1/secrets", func(w http.ResponseWriter, r *http.Request) {
 		body := decode[contabo.CreateSecretRequest](r)
 		created := secret{
-			SecretId: float32(s.newID()), Name: body.Name, Type: contabo.SecretResponseType(body.Type), Value: body.Value,
+			SecretId: float64(s.newID()), Name: body.Name, Type: contabo.SecretResponseType(body.Type), Value: body.Value,
 			CreatedAt: now, UpdatedAt: now, TenantId: tenantID, CustomerId: customerID,
 		}
 		s.secrets.byID[int64(created.SecretId)] = created
