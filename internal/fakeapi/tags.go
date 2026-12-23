@@ -11,7 +11,8 @@ import (
 type tag = contabo.TagResponse
 
 type tagState struct {
-	byID map[int64]tag
+	byID        map[int64]tag
+	assignments []assignment // in the order they were made
 }
 
 // AddTag puts a tag in place as if it had been made in the customer panel.
@@ -101,4 +102,6 @@ func (s *Server) tagRoutes() {
 		delete(s.tags.byID, id)
 		w.WriteHeader(http.StatusNoContent)
 	})
+
+	s.tagAssignmentRoutes()
 }
