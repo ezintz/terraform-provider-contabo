@@ -162,19 +162,50 @@ func (p *contaboProvider) Configure(ctx context.Context, req provider.ConfigureR
 	resp.EphemeralResourceData = client
 }
 
+// objects is what one area of the API adds to the provider.
+type objects struct {
+	resources   []func() resource.Resource
+	dataSources []func() datasource.DataSource
+	ephemerals  []func() ephemeral.EphemeralResource
+}
+
+// areas lists the areas of Contabo's API. Each has a file area_<name>.go that
+// names its resources and data sources, so that work on one area does not
+// touch the files of another.
+var areas = []func() objects{
+	tagObjects,
+	secretObjects,
+	auditObjects,
+	instanceObjects,
+	imageObjects,
+	networkObjects,
+	dnsObjects,
+	storageObjects,
+	accountObjects,
+	domainObjects,
+	troubleshootingObjects,
+}
+
 func (p *contaboProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{
-		newTagResource,
+	var all []func() resource.Resource
+	for _, area := range areas {
+		all = append(all, area().resources...)
 	}
+	return all
 }
 
 func (p *contaboProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return []func() datasource.DataSource{
-		newTagDataSource,
-		newTagsDataSource,
+	var all []func() datasource.DataSource
+	for _, area := range areas {
+		all = append(all, area().dataSources...)
 	}
+	return all
 }
 
 func (p *contaboProvider) EphemeralResources(context.Context) []func() ephemeral.EphemeralResource {
-	return nil
+	var all []func() ephemeral.EphemeralResource
+	for _, area := range areas {
+		all = append(all, area().ephemerals...)
+	}
+	return all
 }

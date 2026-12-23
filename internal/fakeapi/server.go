@@ -18,6 +18,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -40,6 +41,10 @@ const (
 	customerID = "54321"
 )
 
+// now is the moment every object of the stand-in was created and changed at.
+// A fixed time keeps what the tests compare stable.
+var now = time.Date(2026, 12, 1, 9, 30, 0, 0, time.UTC)
+
 type Server struct {
 	URL      string // address of the API
 	TokenURL string // address of the login
@@ -57,7 +62,20 @@ type Server struct {
 	mu     sync.Mutex
 	lastID int64
 	calls  map[string]int
-	tags   map[int64]tag
+
+	// One field per area of the API, each declared in the file of that area
+	// together with its routes.
+	tags            tagState
+	secrets         secretState
+	audits          auditState
+	instances       instanceState
+	images          imageState
+	network         networkState
+	dns             dnsState
+	storage         storageState
+	accounts        accountState
+	domains         domainState
+	troubleshooting troubleshootingState
 }
 
 var (
@@ -100,9 +118,18 @@ func New(t testing.TB) *Server {
 		mux:    http.NewServeMux(),
 		lastID: 1000,
 		calls:  map[string]int{},
-		tags:   map[int64]tag{},
 	}
 	s.tagRoutes()
+	s.secretRoutes()
+	s.auditRoutes()
+	s.instanceRoutes()
+	s.imageRoutes()
+	s.networkRoutes()
+	s.dnsRoutes()
+	s.storageRoutes()
+	s.accountRoutes()
+	s.domainRoutes()
+	s.troubleshootingRoutes()
 
 	srv := httptest.NewServer(http.HandlerFunc(s.serve))
 	t.Cleanup(srv.Close)

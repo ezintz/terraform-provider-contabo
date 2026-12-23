@@ -1,0 +1,146 @@
+# Adding to the provider
+
+The aim is that every operation of Contabo's API is reachable from OpenTofu. This
+page says how an object is added so that the next one looks like the last.
+`contabo_tag` is the plain example to copy; `contabo_secret` shows a value that
+must stay out of the state file; `area_audits.go` shows many alike objects built
+from one table.
+
+## Where things go
+
+The API is divided into areas (tags, secrets, instances, images, network, dns,
+storage, accounts, domains, troubleshooting). An area owns:
+
+- `internal/provider/area_<area>.go`: the list of its resources, data sources and
+  ephemeral resources. Nothing is in the provider until it is named there.
+- `internal/provider/<object>.go`: the model of one object as OpenTofu stores it,
+  the function that fills it from Contabo's answer, and the call that reads it.
+- `internal/provider/<object>_resource.go`, `<object>_data_source.go`,
+  `<object>_ephemeral.go` and `<object>_test.go`.
+- `internal/fakeapi/<area>.go`: the area's part of the stand-in for Contabo that
+  the tests run against, with its state and its routes.
+
+Helpers that only one area needs stay in that area's files. `common.go`,
+`provider.go` and `fakeapi/server.go` are shared; change them only for something
+every area gains from.
+
+## Names
+
+- A resource is `contabo_<object>`. The data source for one object has the same
+  name and takes the id; the data source for many is the plural
+  (`contabo_tags`) and holds them in an attribute of that plural name.
+- Attributes are Contabo's field names in snake case (`displayName` becomes
+  `display_name`). `id` is Contabo's own identifier in its own type: a number
+  where Contabo uses a number, text where it uses text.
+- Times are text as Contabo sends them.
+
+## Resources
+
+- **Create** saves the id into the state as soon as Contabo has given one, then
+  reads the object back. A failure of the read then leaves an object OpenTofu
+  knows about, not an orphan that may cost money.
+- **Update** sends the change and reads the object back.
+- **Read** removes the resource from the state when Contabo answers 404
+  (`contabo.IsNotFound`), so that OpenTofu plans to create it again.
+- **Delete** treats 404 as done.
+- **Import** is by id. An object that only exists inside another is imported as
+  `<outer id>/<inner id>`. The error for a malformed id shows a working example.
+- An optional attribute that Contabo fills in when it is left out is
+  `Optional` and `Computed`. A computed attribute that never changes by itself
+  gets `UseStateForUnknown`, so that plans do not show it as "known after apply".
+- An attribute Contabo cannot change after creation gets `RequiresReplace`, and
+  its description says so.
+- What Contabo's description limits (lengths, patterns, allowed values) is checked
+  by a validator, so that a mistake is reported at `tofu validate` and not by a
+  refused call.
+- Every schema and every attribute has a `MarkdownDescription` in plain words. It
+  is the documentation. Say what a unit is, what a value means, and what costs
+  money or destroys data.
+
+### What costs money or cannot be undone
+
+Contabo cannot delete a server, an object storage or a domain; it can only cancel
+them to the end of the term. Destroying such a resource cancels it. Its
+description says that creating it places an order and that destroying it cancels.
+
+### Secret values
+
+Anything secret is `Sensitive`. A secret that Contabo never returns is offered
+twice, as `contabo_secret` does: `x`, stored in the state, and `x_wo`, write-only
+and never stored, with `x_wo_version` to say when a new value is to be sent.
+Exactly one of the two may be set.
+
+### Calls that are commands
+
+Not every call creates, changes or deletes an object.
+
+- A command that leaves the object in a state that can be read back is an
+  attribute of the object's resource: a server is started or stopped by setting
+  `power_state`, not by a resource called "start".
+- A command that leaves nothing to read back (restart, send an e-mail again) is a
+  small resource named after it, with a `triggers` map of text. It runs when the
+  resource is created; changing `triggers` replaces the resource and so runs the
+  command again; destroying it does nothing.
+- A call that only returns a short-lived secret (a single sign-on token, a domain
+  auth code) is an ephemeral resource, so that the secret reaches neither plan
+  nor state.
+- A call that only answers a question is a data source.
+
+### Waiting
+
+When Contabo answers before the work is done (installing a server, downloading an
+image), the resource waits with `waitFor` from `common.go` until the state it
+promised is reached, and takes its limit from a `timeouts` block
+(`terraform-plugin-framework-timeouts`).
+
+## Calling Contabo
+
+- Every method of the client returns an error for any answer that is not a
+  success, so a caller checks `err` and nothing else. Report it with
+  `apiFailure(&resp.Diagnostics, "create the tag", err)`; the text completes
+  "Could not …".
+- Contabo wraps even a single object in a list under `data`; `one` unwraps it and
+  fails cleanly when the list is empty.
+- A list call goes through `contabo.All`, which walks all pages. Never read only
+  the first page.
+- Leave `XRequestId` empty in the parameters; the client fills it in.
+
+## Tests
+
+`make test` needs Go and OpenTofu and nothing else. No test may call Contabo.
+
+Each test starts a stand-in with `fakeapi.New(t)` and runs real configurations
+against it through the installed `tofu`. The stand-in checks every request it
+receives and every answer it gives against Contabo's API description and fails
+the test on a mismatch. Do not work around such a failure: either the provider
+sends something the description does not allow, or the stand-in answers with
+something it does not promise. Where the description itself is plainly wrong,
+say so in a comment at that place.
+
+An area's part of the stand-in has:
+
+- its state in a struct that is one field of `Server`, filled in its `…Routes`
+  function;
+- one handler per operation, registered on `s.mux` by method and path;
+- `Add…` and `Remove…` methods for tests to put an object in place or delete it
+  behind the provider's back, and a reader for anything a test cannot see in the
+  state.
+
+It does not look into another area's state: where an operation names an object of
+another area (a server a firewall is put on), any id is accepted.
+
+A resource's tests cover at least: create with every attribute checked, import,
+a change in place (checking that the id stayed the same), a change that replaces,
+re-creation after the object was deleted outside, and a wrong value rejected
+before any call is made. A list data source is tested with
+`fake.MaxPageSize = 2` and more objects than fit on a page.
+
+## Before a commit
+
+    make test
+    make lint
+    make coverage    # rewrites api/coverage.md and the list of unused operations
+
+Comments say what the code cannot: why something is done, or what Contabo does
+that one would not guess. They do not repeat names or signatures. Words are plain
+and for someone who runs servers, not for someone who knows this code.

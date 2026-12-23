@@ -4,17 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/ephemeral"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
 
-// The framework hands the provider's client to resources and data sources
-// through methods that differ only in their types. Each object embeds the one
-// that fits and reads its client field.
+// The framework hands the provider's client to resources, data sources and
+// ephemeral resources through three methods that differ only in their types.
+// Each object embeds the one that fits and reads its client field.
 
 type resourceClient struct{ client *contabo.ClientWithResponses }
 
@@ -26,6 +28,12 @@ type dataSourceClient struct{ client *contabo.ClientWithResponses }
 
 func (d *dataSourceClient) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	d.client = clientFrom(req.ProviderData, &resp.Diagnostics)
+}
+
+type ephemeralClient struct{ client *contabo.ClientWithResponses }
+
+func (e *ephemeralClient) Configure(_ context.Context, req ephemeral.ConfigureRequest, resp *ephemeral.ConfigureResponse) {
+	e.client = clientFrom(req.ProviderData, &resp.Diagnostics)
 }
 
 func clientFrom(providerData any, diags *diag.Diagnostics) *contabo.ClientWithResponses {
@@ -64,4 +72,36 @@ func one[E, T any](envelope *E, data func(*E) []T) (T, error) {
 // apiFailure reports a failed call. doing completes "Could not …".
 func apiFailure(diags *diag.Diagnostics, doing string, err error) {
 	diags.AddError("Could not "+doing, err.Error())
+}
+
+// pollEvery is the pause between two looks at something Contabo is still
+// working on, such as a server being installed. The tests shorten it.
+var pollEvery = 5 * time.Second
+
+// waitFor asks done again and again until it says yes, fails, or limit has
+// passed. what completes "… is still not done after 10m0s", for example
+// "the installation of server 123".
+func waitFor(ctx context.Context, limit time.Duration, what string, done func(ctx context.Context) (bool, error)) error {
+	limited, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	for {
+		finished, err := done(limited)
+		switch {
+		case err != nil && limited.Err() != nil && ctx.Err() == nil:
+			// The limit ran out in the middle of a call.
+			return fmt.Errorf("%s is still not done after %s", what, limit)
+		case err != nil:
+			return err
+		case finished:
+			return nil
+		}
+		select {
+		case <-limited.Done():
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return fmt.Errorf("%s is still not done after %s", what, limit)
+		case <-time.After(pollEvery):
+		}
+	}
 }

@@ -42,8 +42,8 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## DNS Audits
 
-- `GET /v1/dns/records/audits` (retrieveRecordAuditsList): **not yet used**
-- `GET /v1/dns/zones/audits` (retrieveDnsAuditsList): **not yet used**
+- `GET /v1/dns/records/audits` (retrieveRecordAuditsList): `area_audits`
+- `GET /v1/dns/zones/audits` (retrieveDnsAuditsList): `area_audits`
 
 ## Domains
 
@@ -67,7 +67,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Domains Audits
 
-- `GET /v1/domains/audits` (retrieveDomainsAuditsList): **not yet used**
+- `GET /v1/domains/audits` (retrieveDomainsAuditsList): `area_audits`
 
 ## Firewalls
 
@@ -83,7 +83,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Firewalls Audits
 
-- `GET /v1/firewalls/audits` (retrieveFirewallAuditsList): **not yet used**
+- `GET /v1/firewalls/audits` (retrieveFirewallAuditsList): `area_audits`
 
 ## Handles
 
@@ -96,7 +96,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Handles Audits
 
-- `GET /v1/domains/handles/audits` (retrieveHandlesAuditsList): **not yet used**
+- `GET /v1/domains/handles/audits` (retrieveHandlesAuditsList): `area_audits`
 
 ## Images
 
@@ -109,7 +109,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Images Audits
 
-- `GET /v1/compute/images/audits` (retrieveImageAuditsList): **not yet used**
+- `GET /v1/compute/images/audits` (retrieveImageAuditsList): `area_audits`
 
 ## Instance Actions
 
@@ -122,7 +122,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Instance Actions Audits
 
-- `GET /v1/compute/instances/actions/audits` (retrieveInstancesActionsAuditsList): **not yet used**
+- `GET /v1/compute/instances/actions/audits` (retrieveInstancesActionsAuditsList): `area_audits`
 
 ## Instances
 
@@ -139,7 +139,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Instances Audits
 
-- `GET /v1/compute/instances/audits` (retrieveInstancesAuditsList): **not yet used**
+- `GET /v1/compute/instances/audits` (retrieveInstancesAuditsList): `area_audits`
 
 ## Object Storages
 
@@ -154,7 +154,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Object Storages Audits
 
-- `GET /v1/object-storages/audits` (retrieveObjectStorageAuditsList): **not yet used**
+- `GET /v1/object-storages/audits` (retrieveObjectStorageAuditsList): `area_audits`
 
 ## Private Networks
 
@@ -168,7 +168,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Private Networks Audits
 
-- `GET /v1/private-networks/audits` (retrievePrivateNetworkAuditsList): **not yet used**
+- `GET /v1/private-networks/audits` (retrievePrivateNetworkAuditsList): `area_audits`
 
 ## Remedies
 
@@ -188,19 +188,19 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Roles Audits
 
-- `GET /v1/roles/audits` (retrieveRoleAuditsList): **not yet used**
+- `GET /v1/roles/audits` (retrieveRoleAuditsList): `area_audits`
 
 ## Secrets
 
-- `GET /v1/secrets` (retrieveSecretList): **not yet used**
-- `POST /v1/secrets` (createSecret): **not yet used**
-- `DELETE /v1/secrets/{secretId}` (deleteSecret): **not yet used**
-- `GET /v1/secrets/{secretId}` (retrieveSecret): **not yet used**
-- `PATCH /v1/secrets/{secretId}` (updateSecret): **not yet used**
+- `GET /v1/secrets` (retrieveSecretList): `secret_data_source`
+- `POST /v1/secrets` (createSecret): `secret_resource`
+- `DELETE /v1/secrets/{secretId}` (deleteSecret): `secret_resource`
+- `GET /v1/secrets/{secretId}` (retrieveSecret): `secret`
+- `PATCH /v1/secrets/{secretId}` (updateSecret): `secret_resource`
 
 ## Secrets Audits
 
-- `GET /v1/secrets/audits` (retrieveSecretAuditsList): **not yet used**
+- `GET /v1/secrets/audits` (retrieveSecretAuditsList): `area_audits`
 
 ## Snapshots
 
@@ -213,7 +213,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Snapshots Audits
 
-- `GET /v1/compute/snapshots/audits` (retrieveSnapshotsAuditsList): **not yet used**
+- `GET /v1/compute/snapshots/audits` (retrieveSnapshotsAuditsList): `area_audits`
 
 ## Tag Assignments
 
@@ -224,7 +224,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Tag Assignments Audits
 
-- `GET /v1/tags/assignments/audits` (retrieveAssignmentsAuditsList): **not yet used**
+- `GET /v1/tags/assignments/audits` (retrieveAssignmentsAuditsList): `area_audits`
 
 ## Tags
 
@@ -236,7 +236,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Tags Audits
 
-- `GET /v1/tags/audits` (retrieveTagAuditsList): **not yet used**
+- `GET /v1/tags/audits` (retrieveTagAuditsList): `area_audits`
 
 ## User Accounts
 
@@ -262,7 +262,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Users Audits
 
-- `GET /v1/users/audits` (retrieveUserAuditsList): **not yet used**
+- `GET /v1/users/audits` (retrieveUserAuditsList): `area_audits`
 
 ## Users Object Storage Credentials
 
@@ -279,6 +279,6 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Vip Audits
 
-- `GET /v1/vips/audits` (retrieveVipAuditsList): **not yet used**
+- `GET /v1/vips/audits` (retrieveVipAuditsList): `area_audits`
 
-5 of 163 operations are used.
+27 of 163 operations are used.

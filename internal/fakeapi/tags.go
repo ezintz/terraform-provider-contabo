@@ -10,12 +10,16 @@ import (
 
 type tag = contabo.TagResponse
 
+type tagState struct {
+	byID map[int64]tag
+}
+
 // AddTag puts a tag in place as if it had been made in the customer panel.
 func (s *Server) AddTag(name, color string) int64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := s.newID()
-	s.tags[id] = tag{TagId: id, Name: name, Color: color, TenantId: tenantID, CustomerId: customerID}
+	s.tags.byID[id] = tag{TagId: id, Name: name, Color: color, TenantId: tenantID, CustomerId: customerID}
 	return id
 }
 
@@ -23,13 +27,15 @@ func (s *Server) AddTag(name, color string) int64 {
 func (s *Server) RemoveTag(id int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.tags, id)
+	delete(s.tags.byID, id)
 }
 
 func (s *Server) tagRoutes() {
+	s.tags.byID = map[int64]tag{}
+
 	s.mux.HandleFunc("GET /v1/tags", func(w http.ResponseWriter, r *http.Request) {
 		var found []tag
-		for _, t := range s.tags {
+		for _, t := range s.tags.byID {
 			if strings.Contains(t.Name, r.URL.Query().Get("name")) {
 				found = append(found, t)
 			}
@@ -40,7 +46,7 @@ func (s *Server) tagRoutes() {
 
 	s.mux.HandleFunc("POST /v1/tags", func(w http.ResponseWriter, r *http.Request) {
 		body := decode[contabo.CreateTagRequest](r)
-		for _, t := range s.tags {
+		for _, t := range s.tags.byID {
 			if t.Name == body.Name {
 				writeError(w, http.StatusConflict, "Tag with name "+body.Name+" already exists")
 				return
@@ -50,14 +56,14 @@ func (s *Server) tagRoutes() {
 		if body.Description != nil {
 			created.Description = *body.Description
 		}
-		s.tags[created.TagId] = created
+		s.tags.byID[created.TagId] = created
 		writeJSON(w, http.StatusCreated, wrapped(r, contabo.CreateTagResponseData{
 			TagId: created.TagId, TenantId: tenantID, CustomerId: customerID,
 		}))
 	})
 
 	s.mux.HandleFunc("GET /v1/tags/{tagId}", func(w http.ResponseWriter, r *http.Request) {
-		t, ok := s.tags[pathInt(r, "tagId")]
+		t, ok := s.tags.byID[pathInt(r, "tagId")]
 		if !ok {
 			notFound(w, "Tag", r.PathValue("tagId"))
 			return
@@ -67,7 +73,7 @@ func (s *Server) tagRoutes() {
 
 	s.mux.HandleFunc("PATCH /v1/tags/{tagId}", func(w http.ResponseWriter, r *http.Request) {
 		id := pathInt(r, "tagId")
-		t, ok := s.tags[id]
+		t, ok := s.tags.byID[id]
 		if !ok {
 			notFound(w, "Tag", id)
 			return
@@ -82,17 +88,17 @@ func (s *Server) tagRoutes() {
 		if body.Description != nil {
 			t.Description = *body.Description
 		}
-		s.tags[id] = t
+		s.tags.byID[id] = t
 		writeJSON(w, http.StatusOK, wrapped(r))
 	})
 
 	s.mux.HandleFunc("DELETE /v1/tags/{tagId}", func(w http.ResponseWriter, r *http.Request) {
 		id := pathInt(r, "tagId")
-		if _, ok := s.tags[id]; !ok {
+		if _, ok := s.tags.byID[id]; !ok {
 			notFound(w, "Tag", id)
 			return
 		}
-		delete(s.tags, id)
+		delete(s.tags.byID, id)
 		w.WriteHeader(http.StatusNoContent)
 	})
 }
