@@ -66,22 +66,27 @@ func (r *checkCollectionResource) Create(ctx context.Context, req resource.Creat
 		return
 	}
 
-	started, err := oneRun[exactCheckCollection](body(r.client.StartExtCheckCollectionWithResponse(ctx,
+	reply, err := r.client.StartExtCheckCollectionWithResponse(ctx,
 		&contabo.StartExtCheckCollectionParams{}, contabo.BaseCheckCollectionCreateRequest{
 			ObjectType:                contabo.BaseCheckCollectionCreateRequestObjectType(plan.ObjectType.ValueString()),
 			ObjectId:                  plan.ObjectID.ValueString(),
 			CheckCollectionTemplateId: float64(plan.CheckCollectionTemplateID.ValueInt64()),
-		})))
+		})
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the check collection", err)
 		return
 	}
-	id := started.CheckCollectionID.value()
+	started, err := one(reply.JSON201, func(e *contabo.ExtCheckCollectionsGetResponse) []contabo.ExtCheckCollectionResponse { return e.Data })
+	if err != nil {
+		apiFailure(&resp.Diagnostics, "start the check collection", err)
+		return
+	}
+	id := types.Int64Value(int64(started.CheckCollectionId))
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 
 	last, err := waitForRun(ctx, limit, "check collection "+id.String(), started,
-		func(c exactCheckCollection) types.String { return types.StringValue(string(c.Status)) },
-		func(ctx context.Context) (exactCheckCollection, error) {
+		func(c contabo.ExtCheckCollectionResponse) types.String { return types.StringValue(string(c.Status)) },
+		func(ctx context.Context) (contabo.ExtCheckCollectionResponse, error) {
 			return readCheckCollection(ctx, r.client, id, types.Set{})
 		})
 	if err != nil {
@@ -124,7 +129,7 @@ func (r *checkCollectionResource) Delete(ctx context.Context, req resource.Delet
 		collection, err := readCheckCollection(ctx, r.client, id, types.Set{})
 		return types.StringValue(string(collection.Status)), err
 	}, func(ctx context.Context) error {
-		_, err := r.client.CancelExtCheckCollectionWithResponse(ctx, 0, &contabo.CancelExtCheckCollectionParams{}, runCancelBody, runPath(id))
+		_, err := r.client.CancelExtCheckCollectionWithResponse(ctx, float64(id.ValueInt64()), &contabo.CancelExtCheckCollectionParams{}, runCancelBody)
 		return err
 	})
 	if err != nil {

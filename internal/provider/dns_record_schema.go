@@ -65,9 +65,7 @@ func dnsRecordAttributes(inSet bool) map[string]schema.Attribute {
 		"ttl": schema.Int64Attribute{
 			Optional: true, Computed: true, Default: int64default.StaticInt64(86400),
 			MarkdownDescription: "Seconds other name servers may keep the answer before they ask again. 86400, a day, when left out.",
-			// The generated client sends the number as a float64, which is
-			// exact up to here. Resolvers cap it at a few days anyway.
-			Validators: []validator.Int64{int64validator.Between(1, 1<<24)},
+			Validators:          []validator.Int64{int64validator.Between(1, 2147483647)},
 		},
 		"prio":   number(65535, "Priority of an `MX` or `SRV` record; the lowest is tried first. 0 when left out."),
 		"port":   number(65535, "Port of the service. Required for `SRV`, not allowed for other types."),

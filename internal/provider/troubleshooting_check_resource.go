@@ -69,25 +69,28 @@ func (r *checkResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 
-	request := map[string]any{
-		"objectType": plan.ObjectType.ValueString(), "objectId": plan.ObjectID.ValueString(),
-		"checkTemplateId": plan.CheckTemplateID.ValueInt64(),
+	request := contabo.BaseCheckCreateRequest{
+		ObjectType:        contabo.BaseCheckCreateRequestObjectType(plan.ObjectType.ValueString()),
+		ObjectId:          plan.ObjectID.ValueString(),
+		CheckTemplateId:   float64(plan.CheckTemplateID.ValueInt64()),
+		CheckCollectionId: runIDPointer(plan.CheckCollectionID),
 	}
-	if id := plan.CheckCollectionID; !id.IsNull() && !id.IsUnknown() {
-		request["checkCollectionId"] = id.ValueInt64()
-	}
-	contentType, text := runBody(request)
-	started, err := oneRun[exactCheck](body(r.client.StartExtCheckWithBodyWithResponse(ctx, &contabo.StartExtCheckParams{}, contentType, text)))
+	reply, err := r.client.StartExtCheckWithResponse(ctx, &contabo.StartExtCheckParams{}, request)
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the check", err)
 		return
 	}
-	id := started.CheckID.value()
+	started, err := one(reply.JSON201, func(e *contabo.ExtChecksGetResponse) []contabo.ExtCheckResponse { return e.Data })
+	if err != nil {
+		apiFailure(&resp.Diagnostics, "start the check", err)
+		return
+	}
+	id := types.Int64Value(int64(started.CheckId))
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 
 	last, err := waitForRun(ctx, limit, "check "+id.String(), started,
-		func(c exactCheck) types.String { return types.StringValue(string(c.Status)) },
-		func(ctx context.Context) (exactCheck, error) { return readCheck(ctx, r.client, id) })
+		func(c contabo.ExtCheckResponse) types.String { return types.StringValue(string(c.Status)) },
+		func(ctx context.Context) (contabo.ExtCheckResponse, error) { return readCheck(ctx, r.client, id) })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "get the result of the check", err)
 	}
@@ -128,7 +131,7 @@ func (r *checkResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 		check, err := readCheck(ctx, r.client, id)
 		return types.StringValue(string(check.Status)), err
 	}, func(ctx context.Context) error {
-		_, err := r.client.CancelExtCheckWithResponse(ctx, 0, &contabo.CancelExtCheckParams{}, runCancelBody, runPath(id))
+		_, err := r.client.CancelExtCheckWithResponse(ctx, float64(id.ValueInt64()), &contabo.CancelExtCheckParams{}, runCancelBody)
 		return err
 	})
 	if err != nil {

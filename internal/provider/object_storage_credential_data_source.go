@@ -2,8 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -80,13 +78,14 @@ func (d *objectStorageCredentialDataSource) Read(ctx context.Context, req dataso
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	id, storageID := state.ID.ValueInt64(), state.ObjectStorageID
-	credential, err := readObjectStorageCredential(ctx, d.client, state.UserID.ValueString(), storageID.ValueString(), id)
+	id, storageID := state.ID, state.ObjectStorageID
+	credential, err := readObjectStorageCredential(ctx, d.client, state.UserID.ValueString(), storageID.ValueString(), id.ValueInt64())
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "read the keys of the object storage", err)
 		return
 	}
-	state.objectStorageCredentialModel = objectStorageCredentialFromAPI(id, credential)
+	state.objectStorageCredentialModel = objectStorageCredentialFromAPI(credential)
+	state.ID = id
 	state.ObjectStorageID = storageID
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -136,7 +135,7 @@ func (d *objectStorageCredentialsDataSource) Read(ctx context.Context, req datas
 		return
 	}
 
-	credentials, err := contabo.All(func(page, size *int64) ([]objectStorageCredentialModel, contabo.PaginationMeta, error) {
+	credentials, err := contabo.All(func(page, size *int64) ([]contabo.CredentialData, contabo.PaginationMeta, error) {
 		reply, err := d.client.ListObjectStorageCredentialsWithResponse(ctx, state.UserID.ValueString(), &contabo.ListObjectStorageCredentialsParams{
 			Page: page, Size: size,
 			ObjectStorageId: state.ObjectStorageID.ValueStringPointer(),
@@ -149,38 +148,15 @@ func (d *objectStorageCredentialsDataSource) Read(ctx context.Context, req datas
 		if reply.JSON200 == nil {
 			return nil, contabo.PaginationMeta{}, errNoData
 		}
-		ids, err := objectStorageCredentialIDs(reply.Body)
-		if err != nil {
-			return nil, contabo.PaginationMeta{}, err
-		}
-		found := make([]objectStorageCredentialModel, 0, len(ids))
-		for i, credential := range reply.JSON200.Data {
-			found = append(found, objectStorageCredentialFromAPI(ids[i], credential))
-		}
-		return found, reply.JSON200.UnderscorePagination, nil
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
 	})
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "list the keys of the object storages", err)
 		return
 	}
-	state.Credentials = credentials
+	state.Credentials = make([]objectStorageCredentialModel, 0, len(credentials))
+	for _, credential := range credentials {
+		state.Credentials = append(state.Credentials, objectStorageCredentialFromAPI(credential))
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-}
-
-// objectStorageCredentialIDs reads the ids from the raw answer, because the
-// client rounds large ones.
-func objectStorageCredentialIDs(body []byte) ([]int64, error) {
-	var answer struct {
-		Data []struct {
-			CredentialID int64 `json:"credentialId"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(body, &answer); err != nil {
-		return nil, fmt.Errorf("the numbers of the keys cannot be read: %w", err)
-	}
-	ids := make([]int64, 0, len(answer.Data))
-	for _, item := range answer.Data {
-		ids = append(ids, item.CredentialID)
-	}
-	return ids, nil
 }

@@ -21,7 +21,7 @@ func TestObjectStorageCredentialDataSources(t *testing.T) {
 	media := fake.AddObjectStorage("media", "SIN", 1)
 	fake.AddObjectStorageCredential(testStorageUser, backup, 11)
 	fake.AddObjectStorageCredential(testStorageUser, media, 12)
-	fake.AddObjectStorageCredential(testStorageUser, media, 16777217) // the client's own type rounds this one
+	fake.AddObjectStorageCredential(testStorageUser, media, 16777217) // a 32-bit float would round this one
 	fake.AddObjectStorageCredential("someone-else", backup, 14)
 
 	const one, all = "data.contabo_object_storage_credential.one", "data.contabo_object_storage_credentials.all"

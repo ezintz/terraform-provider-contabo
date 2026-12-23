@@ -79,18 +79,26 @@ func (d *checksDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	checks, err := contabo.All(func(page, size *int64) ([]exactCheck, contabo.PaginationMeta, error) {
-		return runAnswer[exactCheck](body(d.client.ListExtChecksWithResponse(ctx, &contabo.ListExtChecksParams{
+	checks, err := contabo.All(func(page, size *int64) ([]contabo.ExtCheckResponse, contabo.PaginationMeta, error) {
+		reply, err := d.client.ListExtChecksWithResponse(ctx, &contabo.ListExtChecksParams{
 			Page: page, Size: size,
 			ObjectType:            runEnumFilter[contabo.ListExtChecksParamsObjectType](state.ObjectType),
 			ObjectId:              state.ObjectID.ValueStringPointer(),
 			Status:                runEnumFilter[contabo.ListExtChecksParamsStatus](state.Status),
-			CheckTemplateId:       runTemplateFilter(state.CheckTemplateID),
+			CheckCollectionId:     runIDPointer(state.CheckCollectionID),
+			CheckTemplateId:       runIDPointer(state.CheckTemplateID),
 			CreationStartTime:     runMoment(state.CreationStartTime),
 			CreationEndTime:       runMoment(state.CreationEndTime),
 			ModificationStartTime: runMoment(state.ModificationStartTime),
 			ModificationEndTime:   runMoment(state.ModificationEndTime),
-		}, runQuery("checkCollectionId", state.CheckCollectionID))))
+		})
+		if err != nil {
+			return nil, contabo.PaginationMeta{}, err
+		}
+		if reply.JSON200 == nil {
+			return nil, contabo.PaginationMeta{}, errNoData
+		}
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
 	})
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "list the checks", err)

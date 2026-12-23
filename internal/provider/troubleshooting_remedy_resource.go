@@ -77,25 +77,28 @@ func (r *remedyResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	request := map[string]any{
-		"objectType": plan.ObjectType.ValueString(), "objectId": plan.ObjectID.ValueString(),
-		"remedyTemplateId": plan.RemedyTemplateID.ValueInt64(),
+	request := contabo.BaseRemedyCreateRequest{
+		ObjectType:         contabo.BaseRemedyCreateRequestObjectType(plan.ObjectType.ValueString()),
+		ObjectId:           plan.ObjectID.ValueString(),
+		RemedyTemplateId:   float64(plan.RemedyTemplateID.ValueInt64()),
+		RemedyCollectionId: runIDPointer(plan.RemedyCollectionID),
 	}
-	if id := plan.RemedyCollectionID; !id.IsNull() && !id.IsUnknown() {
-		request["remedyCollectionId"] = id.ValueInt64()
-	}
-	contentType, text := runBody(request)
-	started, err := oneRun[exactRemedy](body(r.client.StartExtRemedyWithBodyWithResponse(ctx, &contabo.StartExtRemedyParams{}, contentType, text)))
+	reply, err := r.client.StartExtRemedyWithResponse(ctx, &contabo.StartExtRemedyParams{}, request)
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the remedy", err)
 		return
 	}
-	id := started.RemedyID.value()
+	started, err := one(reply.JSON201, func(e *contabo.ExtRemediesGetResponse) []contabo.ExtRemedyResponse { return e.Data })
+	if err != nil {
+		apiFailure(&resp.Diagnostics, "start the remedy", err)
+		return
+	}
+	id := types.Int64Value(int64(started.RemedyId))
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), id)...)
 
 	last, err := waitForRun(ctx, limit, "remedy "+id.String(), started,
-		func(remedy exactRemedy) types.String { return types.StringValue(string(remedy.Status)) },
-		func(ctx context.Context) (exactRemedy, error) { return readRemedy(ctx, r.client, id) })
+		func(remedy contabo.ExtRemedyResponse) types.String { return types.StringValue(string(remedy.Status)) },
+		func(ctx context.Context) (contabo.ExtRemedyResponse, error) { return readRemedy(ctx, r.client, id) })
 	// Unlike a check, whose failure is its finding, a remedy that failed did
 	// not do what the configuration asks for.
 	if err == nil && last.Status != contabo.ExtRemedyResponseStatusSuccessful && last.Status != contabo.ExtRemedyResponseStatusWarn {
@@ -146,7 +149,7 @@ func (r *remedyResource) Delete(ctx context.Context, req resource.DeleteRequest,
 		remedy, err := readRemedy(ctx, r.client, id)
 		return types.StringValue(string(remedy.Status)), err
 	}, func(ctx context.Context) error {
-		_, err := r.client.CancelExtRemedyWithResponse(ctx, 0, &contabo.CancelExtRemedyParams{}, runCancelBody, runPath(id))
+		_, err := r.client.CancelExtRemedyWithResponse(ctx, float64(id.ValueInt64()), &contabo.CancelExtRemedyParams{}, runCancelBody)
 		return err
 	})
 	if err != nil {

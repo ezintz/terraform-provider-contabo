@@ -36,38 +36,27 @@ type checkCollectionStepModel struct {
 	IgnoreErrors          types.Bool  `tfsdk:"ignore_errors"`
 }
 
-type exactCheckCollection struct {
-	contabo.ExtCheckCollectionResponse
-	CheckCollectionID runNumber                  `json:"checkCollectionId"`
-	CheckTemplates    []exactCheckCollectionStep `json:"checkTemplates"`
-	Checks            []exactCheck               `json:"checks"`
-}
-
-type exactCheckCollectionStep struct {
-	contabo.CheckCollectionCheckTemplates
-	CheckID        runNumber                  `json:"checkId"`
-	CheckTemplates []exactCheckCollectionStep `json:"checkTemplates"`
-}
-
 // flatCheckSteps lays the tree of check templates out as a list, because a schema
 // cannot nest without an end. Every step comes right after the one it is
 // below.
-func flatCheckSteps(steps []exactCheckCollectionStep, parent types.Int64) []checkCollectionStepModel {
+func flatCheckSteps(steps []contabo.CheckCollectionCheckTemplates, parent types.Int64) []checkCollectionStepModel {
 	flat := []checkCollectionStepModel{}
 	for _, step := range steps {
 		id := types.Int64Value(int64(step.CheckTemplateId))
 		flat = append(flat, checkCollectionStepModel{
-			CheckID: step.CheckID.orNull(), CheckTemplateID: id, ParentCheckTemplateID: parent,
+			CheckID: runIDOrNull(step.CheckId), CheckTemplateID: id, ParentCheckTemplateID: parent,
 			RunConcurrent: types.BoolValue(step.RunConcurrent), IgnoreErrors: types.BoolValue(step.IgnoreErrors),
 		})
-		flat = append(flat, flatCheckSteps(step.CheckTemplates, id)...)
+		if step.CheckTemplates != nil {
+			flat = append(flat, flatCheckSteps(*step.CheckTemplates, id)...)
+		}
 	}
 	return flat
 }
 
-func checkCollectionFromAPI(collection exactCheckCollection, diags *diag.Diagnostics) checkCollectionModel {
+func checkCollectionFromAPI(collection contabo.ExtCheckCollectionResponse, diags *diag.Diagnostics) checkCollectionModel {
 	return checkCollectionModel{
-		ID:                        collection.CheckCollectionID.value(),
+		ID:                        types.Int64Value(int64(collection.CheckCollectionId)),
 		ObjectType:                types.StringValue(string(collection.ObjectType)),
 		ObjectID:                  types.StringValue(collection.ObjectId),
 		CheckCollectionTemplateID: types.Int64Value(int64(collection.CheckCollectionTemplateId)),
@@ -82,10 +71,14 @@ func checkCollectionFromAPI(collection exactCheckCollection, diags *diag.Diagnos
 	}
 }
 
-func readCheckCollection(ctx context.Context, client *contabo.ClientWithResponses, id types.Int64, without types.Set) (exactCheckCollection, error) {
-	return oneRun[exactCheckCollection](body(client.GetExtCheckCollectionWithResponse(ctx, 0, &contabo.GetExtCheckCollectionParams{
+func readCheckCollection(ctx context.Context, client *contabo.ClientWithResponses, id types.Int64, without types.Set) (contabo.ExtCheckCollectionResponse, error) {
+	reply, err := client.GetExtCheckCollectionWithResponse(ctx, float64(id.ValueInt64()), &contabo.GetExtCheckCollectionParams{
 		ExcludeCheckStatuses: excludedCheckStatuses[contabo.GetExtCheckCollectionParamsExcludeCheckStatuses](without),
-	}, runPath(id))))
+	})
+	if err != nil {
+		return contabo.ExtCheckCollectionResponse{}, err
+	}
+	return one(reply.JSON200, func(e *contabo.ExtCheckCollectionsGetResponse) []contabo.ExtCheckCollectionResponse { return e.Data })
 }
 
 func excludedCheckStatuses[T ~string](statuses types.Set) *[]T {

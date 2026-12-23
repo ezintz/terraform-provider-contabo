@@ -29,20 +29,13 @@ type checkModel struct {
 	CustomerID        types.String `tfsdk:"customer_id"`
 }
 
-// exactCheck puts exact ids in front of the rounded ones of the generated type.
-type exactCheck struct {
-	contabo.ExtCheckResponse
-	CheckID           runNumber `json:"checkId"`
-	CheckCollectionID runNumber `json:"checkCollectionId"`
-}
-
-func checkFromAPI(check exactCheck, diags *diag.Diagnostics) checkModel {
+func checkFromAPI(check contabo.ExtCheckResponse, diags *diag.Diagnostics) checkModel {
 	return checkModel{
-		ID:                check.CheckID.value(),
+		ID:                types.Int64Value(int64(check.CheckId)),
 		ObjectType:        types.StringValue(string(check.ObjectType)),
 		ObjectID:          types.StringValue(check.ObjectId),
 		CheckTemplateID:   types.Int64Value(int64(check.CheckTemplateId)),
-		CheckCollectionID: check.CheckCollectionID.orNull(),
+		CheckCollectionID: runIDOrNull(check.CheckCollectionId),
 		Status:            types.StringValue(string(check.Status)),
 		Name:              types.StringValue(check.Name),
 		Note:              types.StringValue(check.Note),
@@ -57,7 +50,7 @@ func checkFromAPI(check exactCheck, diags *diag.Diagnostics) checkModel {
 	}
 }
 
-func checksFromAPI(checks []exactCheck, diags *diag.Diagnostics) []checkModel {
+func checksFromAPI(checks []contabo.ExtCheckResponse, diags *diag.Diagnostics) []checkModel {
 	models := make([]checkModel, 0, len(checks))
 	for _, check := range checks {
 		models = append(models, checkFromAPI(check, diags))
@@ -65,8 +58,12 @@ func checksFromAPI(checks []exactCheck, diags *diag.Diagnostics) []checkModel {
 	return models
 }
 
-func readCheck(ctx context.Context, client *contabo.ClientWithResponses, id types.Int64) (exactCheck, error) {
-	return oneRun[exactCheck](body(client.GetExtCheckWithResponse(ctx, 0, &contabo.GetExtCheckParams{}, runPath(id))))
+func readCheck(ctx context.Context, client *contabo.ClientWithResponses, id types.Int64) (contabo.ExtCheckResponse, error) {
+	reply, err := client.GetExtCheckWithResponse(ctx, float64(id.ValueInt64()), &contabo.GetExtCheckParams{})
+	if err != nil {
+		return contabo.ExtCheckResponse{}, err
+	}
+	return one(reply.JSON200, func(e *contabo.ExtChecksGetResponse) []contabo.ExtCheckResponse { return e.Data })
 }
 
 func checkAttributes(idGiven bool) map[string]dataschema.Attribute {

@@ -79,18 +79,26 @@ func (d *remediesDataSource) Read(ctx context.Context, req datasource.ReadReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	remedies, err := contabo.All(func(page, size *int64) ([]exactRemedy, contabo.PaginationMeta, error) {
-		return runAnswer[exactRemedy](body(d.client.ListExtRemediesWithResponse(ctx, &contabo.ListExtRemediesParams{
+	remedies, err := contabo.All(func(page, size *int64) ([]contabo.ExtRemedyResponse, contabo.PaginationMeta, error) {
+		reply, err := d.client.ListExtRemediesWithResponse(ctx, &contabo.ListExtRemediesParams{
 			Page: page, Size: size,
 			ObjectType:            runEnumFilter[contabo.ListExtRemediesParamsObjectType](state.ObjectType),
 			ObjectId:              state.ObjectID.ValueStringPointer(),
 			Status:                runEnumFilter[contabo.ListExtRemediesParamsStatus](state.Status),
-			RemedyTemplateId:      runTemplateFilter(state.RemedyTemplateID),
+			RemedyCollectionId:    runIDPointer(state.RemedyCollectionID),
+			RemedyTemplateId:      runIDPointer(state.RemedyTemplateID),
 			CreationStartTime:     runMoment(state.CreationStartTime),
 			CreationEndTime:       runMoment(state.CreationEndTime),
 			ModificationStartTime: runMoment(state.ModificationStartTime),
 			ModificationEndTime:   runMoment(state.ModificationEndTime),
-		}, runQuery("remedyCollectionId", state.RemedyCollectionID))))
+		})
+		if err != nil {
+			return nil, contabo.PaginationMeta{}, err
+		}
+		if reply.JSON200 == nil {
+			return nil, contabo.PaginationMeta{}, errNoData
+		}
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
 	})
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "list the remedies", err)

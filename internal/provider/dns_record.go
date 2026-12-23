@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -29,45 +28,14 @@ type dnsRecordFields struct {
 	Tag    types.String `tfsdk:"tag"`
 }
 
-// dnsRecordAnswer replaces the generated type, which holds the record's id as
-// a float64. That is exact only up to 16,777,216; above it the id of a
-// neighbouring record could come out, and that record would then be changed or
-// deleted.
-type dnsRecordAnswer struct {
-	TenantID   string  `json:"tenantId"`
-	CustomerID string  `json:"customerId"`
-	RecordID   float64 `json:"recordId"`
-	Name       string  `json:"name"`
-	Type       string  `json:"type"`
-	TTL        float64 `json:"ttl"`
-	Prio       float64 `json:"prio"`
-	Data       string  `json:"data"`
-	Port       float64 `json:"port"`
-	Weight     float64 `json:"weight"`
-	Flag       float64 `json:"flag"`
-	Tag        string  `json:"tag"`
-}
-
-func (a dnsRecordAnswer) id() int64 { return int64(a.RecordID) }
-
-func decodeDNSRecords(body []byte) ([]dnsRecordAnswer, error) {
-	var answer struct {
-		Data []dnsRecordAnswer `json:"data"`
-	}
-	if err := json.Unmarshal(body, &answer); err != nil {
-		return nil, fmt.Errorf("%w: %w", errNoData, err)
-	}
-	return answer.Data, nil
-}
-
 // refreshed returns the record as Contabo has it now, in the spelling already
 // known where that means the same. zone is the name of the zone.
-func (f dnsRecordFields) refreshed(zone string, now dnsRecordAnswer) dnsRecordFields {
+func (f dnsRecordFields) refreshed(zone string, now contabo.DnsZoneRecordResponse) dnsRecordFields {
 	fresh := dnsRecordFields{
-		ID:     types.Int64Value(now.id()),
+		ID:     types.Int64Value(int64(now.RecordId)),
 		Name:   types.StringValue(now.Name),
 		Type:   types.StringValue(now.Type),
-		TTL:    types.Int64Value(int64(now.TTL)),
+		TTL:    types.Int64Value(int64(now.Ttl)),
 		Prio:   types.Int64Value(int64(now.Prio)),
 		Data:   types.StringValue(now.Data),
 		Port:   types.Int64Value(int64(now.Port)),
@@ -180,14 +148,14 @@ func createDNSRecord(ctx context.Context, client *contabo.ClientWithResponses, z
 	if err != nil {
 		return 0, err
 	}
-	created, err := decodeDNSRecords(reply.Body)
+	created, err := one(reply.JSON201, func(e *contabo.ApiDnsZoneRecordResponse) []contabo.DnsZoneRecordResponse { return e.Data })
 	if err != nil {
 		return 0, err
 	}
-	if len(created) == 0 || created[0].id() == 0 {
+	if created.RecordId == 0 {
 		return 0, errNoData
 	}
-	return created[0].id(), nil
+	return int64(created.RecordId), nil
 }
 
 func updateDNSRecord(ctx context.Context, client *contabo.ClientWithResponses, zone string, before, after dnsRecordFields) error {
@@ -214,8 +182,8 @@ func updateDNSRecord(ctx context.Context, client *contabo.ClientWithResponses, z
 
 // listDNSRecords is also how a single record is read: Contabo has no call for
 // one.
-func listDNSRecords(ctx context.Context, client *contabo.ClientWithResponses, zone string, search *string) ([]dnsRecordAnswer, error) {
-	return contabo.All(func(page, size *int64) ([]dnsRecordAnswer, contabo.PaginationMeta, error) {
+func listDNSRecords(ctx context.Context, client *contabo.ClientWithResponses, zone string, search *string) ([]contabo.DnsZoneRecordResponse, error) {
+	return contabo.All(func(page, size *int64) ([]contabo.DnsZoneRecordResponse, contabo.PaginationMeta, error) {
 		reply, err := client.RetrieveDnsZoneRecordsListWithResponse(ctx, zone, &contabo.RetrieveDnsZoneRecordsListParams{
 			Page: page, Size: size, Search: search,
 		})
@@ -225,19 +193,18 @@ func listDNSRecords(ctx context.Context, client *contabo.ClientWithResponses, zo
 		if reply.JSON200 == nil {
 			return nil, contabo.PaginationMeta{}, errNoData
 		}
-		records, err := decodeDNSRecords(reply.Body)
-		return records, reply.JSON200.UnderscorePagination, err
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
 	})
 }
 
-func dnsRecordsByID(ctx context.Context, client *contabo.ClientWithResponses, zone string) (map[int64]dnsRecordAnswer, error) {
+func dnsRecordsByID(ctx context.Context, client *contabo.ClientWithResponses, zone string) (map[int64]contabo.DnsZoneRecordResponse, error) {
 	records, err := listDNSRecords(ctx, client, zone, nil)
 	if err != nil {
 		return nil, err
 	}
-	byID := make(map[int64]dnsRecordAnswer, len(records))
+	byID := make(map[int64]contabo.DnsZoneRecordResponse, len(records))
 	for _, record := range records {
-		byID[record.id()] = record
+		byID[int64(record.RecordId)] = record
 	}
 	return byID, nil
 }

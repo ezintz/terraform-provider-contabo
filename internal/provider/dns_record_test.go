@@ -69,7 +69,7 @@ func testDNSRecordResource(t *testing.T, respelled bool) {
   zone_name = "example.com"
   name      = "_sip._tcp"
   type      = "SRV"
-  ttl       = 300
+  ttl       = 2147483647
   prio      = 10
   weight    = 5
   port      = 5060
@@ -78,7 +78,7 @@ func testDNSRecordResource(t *testing.T, respelled bool) {
 					rememberID,
 					resource.TestCheckResourceAttr(address, "name", "_sip._tcp"),
 					resource.TestCheckResourceAttr(address, "type", "SRV"),
-					resource.TestCheckResourceAttr(address, "ttl", "300"),
+					resource.TestCheckResourceAttr(address, "ttl", "2147483647"),
 					resource.TestCheckResourceAttr(address, "prio", "10"),
 					resource.TestCheckResourceAttr(address, "weight", "5"),
 					resource.TestCheckResourceAttr(address, "port", "5060"),
@@ -222,6 +222,7 @@ func TestDNSRecordRejectsWhatDoesNotFitBeforeAnyCall(t *testing.T) {
 		`type = "CAA", data = "letsencrypt.org"`:                 `Tag missing`,
 		`type = "A", data = "192.0.2.1", name = "@"`:             `none of`,
 		`type = "A", data = "192.0.2.1", ttl = 0`:                `between 1 and`,
+		`type = "A", data = "192.0.2.1", ttl = 2147483648`:       `between 1 and`,
 		`type = "CNAME", data = "a.example.com", weight = 70000`: `between 0 and`,
 	} {
 		steps = append(steps, resource.TestStep{
