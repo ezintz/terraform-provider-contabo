@@ -16,7 +16,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
@@ -44,29 +43,33 @@ type lostReinstall struct {
 	SentAt      time.Time `json:"sent_at"`
 	ImageBefore string    `json:"image_before"`
 	Image       string    `json:"image"`
-	// Values holds a digest of each installation argument, "" for one that asks
-	// for nothing.
+	// Values holds the installation arguments as text, "" for one that asks for
+	// nothing, and of user_data, which can contain secrets, a digest.
 	Values map[string]string `json:"values"`
 	Done   bool              `json:"done,omitempty"`
 }
 
-// digest is salted with the request id, so that equal values of two servers
-// cannot be recognised in the state file.
-func (l lostReinstall) digest(v attr.Value) string {
-	if v.IsNull() || v.IsUnknown() || empty(v) {
-		return ""
+// valuesOf gives the arguments the form they have in Values. The digest is salted
+// with the request id, so that equal user data of two servers cannot be recognised
+// in the state file.
+func (l lostReinstall) valuesOf(m instanceResourceModel) map[string]string {
+	var keys []string
+	for _, key := range m.SSHKeys.Elements() {
+		keys = append(keys, key.String())
 	}
-	text := v.String()
-	if set, ok := v.(types.Set); ok {
-		var elements []string
-		for _, element := range set.Elements() {
-			elements = append(elements, element.String())
-		}
-		slices.Sort(elements)
-		text = strings.Join(elements, ",")
+	slices.Sort(keys)
+	password, userData := "", m.UserData.ValueString()
+	if !m.RootPassword.IsNull() {
+		password = strconv.FormatInt(m.RootPassword.ValueInt64(), 10)
 	}
-	sum := sha256.Sum256([]byte(l.RequestID + "\n" + text))
-	return hex.EncodeToString(sum[:])
+	if userData != "" {
+		sum := sha256.Sum256([]byte(l.RequestID + "\n" + userData))
+		userData = hex.EncodeToString(sum[:])
+	}
+	return map[string]string{
+		"image_id": m.ImageID.ValueString(), "application_id": m.ApplicationID.ValueString(), "default_user": m.DefaultUser.ValueString(),
+		"ssh_keys": strings.Join(keys, ","), "root_password": password, "user_data": userData,
+	}
 }
 
 func (m *instanceResourceModel) installationArguments() map[string]attr.Value {
@@ -89,8 +92,9 @@ func (m *instanceResourceModel) installed(plan instanceResourceModel) {
 // fills arguments that were left out with what Contabo reports, which the lost
 // call may have changed. As everywhere, leaving an argument out asks for nothing.
 func (l lostReinstall) satisfies(config instanceResourceModel) bool {
-	for name, value := range config.installationArguments() {
-		if !value.IsNull() && l.digest(value) != l.Values[name] {
+	values := l.valuesOf(config)
+	for name, argument := range config.installationArguments() {
+		if !argument.IsNull() && values[name] != l.Values[name] {
 			return false
 		}
 	}
@@ -99,8 +103,8 @@ func (l lostReinstall) satisfies(config instanceResourceModel) bool {
 
 // shownBy reports whether the state has everything the lost call was to set.
 func (l lostReinstall) shownBy(state instanceResourceModel) bool {
-	for name, value := range state.installationArguments() {
-		if l.Values[name] != "" && l.digest(value) != l.Values[name] {
+	for name, value := range l.valuesOf(state) {
+		if l.Values[name] != "" && value != l.Values[name] {
 			return false
 		}
 	}
@@ -268,14 +272,12 @@ func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, s
 		return false, nil, errors.New(diags.Errors()[0].Detail())
 	}
 
-	call := lostReinstall{RequestID: uuid.NewString(), SentAt: time.Now(), Image: body.ImageId, Values: map[string]string{}}
+	call := lostReinstall{RequestID: uuid.NewString(), SentAt: time.Now(), Image: body.ImageId}
 	if before.ImageId != nil {
 		call.ImageBefore = *before.ImageId
 	}
 	state.installed(plan)
-	for name, value := range state.installationArguments() {
-		call.Values[name] = call.digest(value)
-	}
+	call.Values = call.valuesOf(state)
 
 	_, err = r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{XRequestId: call.RequestID}, body)
 	if err != nil {

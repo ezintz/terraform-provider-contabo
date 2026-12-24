@@ -115,7 +115,7 @@ no more when they run twice. Two others need care:
 - **Installing a server again** erases its disk. The provider sends that call once,
   then looks for about a minute whether Contabo is carrying it out. If nothing shows
   it, the apply fails and the state file notes the call, with its request id and
-  digests of the values. The next plan looks again, in Contabo's audit log and at
+  the values, of `user_data` only a digest. The next plan looks again, in Contabo's audit log and at
   the image the server reports. If the server was installed, the new values are
   recorded and nothing is installed. If the image was to change and the old one is
   still there after an hour, the call is sent again. If neither can be told, the

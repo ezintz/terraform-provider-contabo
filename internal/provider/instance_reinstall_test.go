@@ -263,21 +263,24 @@ func TestGoingBackToTheFirstOfTwoLostReinstallationsIsRefused(t *testing.T) {
 	)
 }
 
-func TestTheRecordOfALostReinstallationHoldsNoValues(t *testing.T) {
-	l := lostReinstall{RequestID: "a", Values: map[string]string{}}
-	l.Values["user_data"] = l.digest(types.StringValue("secret-text"))
-	raw, err := json.Marshal(l)
-	if err != nil || strings.Contains(string(raw), "secret-text") {
-		t.Errorf("the record is %s, %v", raw, err)
-	}
-	set := func(ids ...int64) attr.Value {
-		var elements []attr.Value
-		for _, id := range ids {
-			elements = append(elements, types.Int64Value(id))
+func TestTheRecordOfALostReinstallationHoldsNoUserData(t *testing.T) {
+	record := func(keys ...attr.Value) string {
+		l := lostReinstall{RequestID: "a"}
+		l.Values = l.valuesOf(instanceResourceModel{
+			instanceFields: instanceFields{SSHKeys: types.SetValueMust(types.Int64Type, keys)},
+			UserData:       types.StringValue("secret-text"),
+		})
+		raw, err := json.Marshal(l)
+		if err != nil {
+			t.Fatal(err)
 		}
-		return types.SetValueMust(types.Int64Type, elements)
+		return string(raw)
 	}
-	if l.digest(set(11, 12)) != l.digest(set(12, 11)) {
-		t.Error("the digest of a set depends on the order of its elements")
+	one := record(types.Int64Value(11), types.Int64Value(12))
+	if strings.Contains(one, "secret-text") {
+		t.Errorf("the record is %s", one)
+	}
+	if other := record(types.Int64Value(12), types.Int64Value(11)); one != other {
+		t.Errorf("the record depends on the order of the keys: %s, %s", one, other)
 	}
 }
