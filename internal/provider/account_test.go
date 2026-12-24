@@ -174,3 +174,39 @@ ephemeral "contabo_account_token" "other" {
 		t.Errorf("asking for tokens changed the default account to %s", got)
 	}
 }
+
+func TestAccountDefaultWhenNoDefaultIsLeft(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.AddAccount("DE", "111", "one@example.com")
+	const object = "contabo_account_default.this"
+	config := against(fake) + `
+resource "contabo_account_default" "this" {
+  tenant_id   = "DE"
+  customer_id = "111"
+}`
+	isDefault := func(*terraform.State) error {
+		if got := fake.DefaultAccount(); got != "DE/111" {
+			return fmt.Errorf("the default account is %q, want DE/111", got)
+		}
+		return nil
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: config, Check: isDefault},
+			{
+				PreConfig:        fake.ClearDefaultAccount,
+				Config:           config,
+				ConfigPlanChecks: expectAccountArea(object, plancheck.ResourceActionCreate),
+				Check:            isDefault,
+			},
+			{
+				PreConfig: fake.ClearDefaultAccount,
+				Config:    against(fake),
+			},
+		},
+	})
+	if got := fake.DefaultAccount(); got != "" {
+		t.Errorf("removing the resource must not choose a default, but it is now %s", got)
+	}
+}

@@ -108,7 +108,17 @@ func (s *Server) SetDefaultAccount(tenant, customer string) {
 	s.setDefaultAccount(tenant, customer)
 }
 
-// DefaultAccount is the default account as "tenant/customer".
+// ClearDefaultAccount leaves the login without a default account.
+func (s *Server) ClearDefaultAccount() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.accounts.accounts {
+		s.accounts.accounts[i].Default = false
+	}
+}
+
+// DefaultAccount is the default account as "tenant/customer", or "" when there
+// is none.
 func (s *Server) DefaultAccount() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

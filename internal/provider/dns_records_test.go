@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -179,4 +180,87 @@ resource "contabo_dns_records" "it" {
 	if err := expectDNSRecords(t, fake, "example.com", "www.example.com A 192.0.2.99")(nil); err != nil {
 		t.Error(err)
 	}
+}
+
+func TestDNSRecordsWhoseZoneIsGone(t *testing.T) {
+	fake := fakeapi.New(t)
+	const address, zone = "contabo_dns_records.mail", "contabo_dns_zone.main"
+	const wanted = "mail.example.com A 192.0.2.1"
+	records := func(zoneName string) string {
+		return `
+resource "contabo_dns_records" "mail" {
+  zone_name = ` + zoneName + `
+  records   = { host = { name = "mail", type = "A", data = "192.0.2.1" } }
+}`
+	}
+	withZone := against(fake) + `resource "contabo_dns_zone" "main" { zone_name = "example.com" }` + records("contabo_dns_zone.main.zone_name")
+	withoutZone := against(fake) + records(`"example.com"`)
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: withZone, Check: expectDNSRecords(t, fake, "example.com", wanted)},
+			{
+				// The zone took its records along, so both are made again.
+				PreConfig: func() { fake.RemoveDNSZone("example.com") },
+				Config:    withZone,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(zone, plancheck.ResourceActionCreate),
+					plancheck.ExpectResourceAction(address, plancheck.ResourceActionCreate),
+				}},
+				Check: expectDNSRecords(t, fake, "example.com", wanted),
+			},
+			{
+				// A zone OpenTofu does not manage has to be made by its owner.
+				PreConfig:   func() { fake.RemoveDNSZone("example.com") },
+				Config:      withoutZone,
+				ExpectError: regexp.MustCompile(`(?s)Could not create the DNS records.*record "host".*404`),
+			},
+			{
+				PreConfig: func() { fake.AddDNSZone("example.com") },
+				Config:    withoutZone,
+				Check:     expectDNSRecords(t, fake, "example.com", wanted),
+			},
+			{
+				// Taking the records out of the configuration works as well when
+				// there is no zone left to delete them from.
+				PreConfig: func() { fake.RemoveDNSZone("example.com") },
+				Config:    against(fake),
+			},
+		},
+	})
+}
+
+// Between the plan and the apply nothing is read again, so here the deletion
+// itself meets the missing zone.
+func TestDNSRecordsZoneThatGoesBeforeTheyAreDeleted(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.AddDNSZone("example.com")
+	config := against(fake) + `
+resource "contabo_dns_records" "mail" {
+  zone_name = "example.com"
+  records   = { host = { name = "mail", type = "A", data = "192.0.2.1" } }
+}`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: config},
+			{
+				Config: against(fake),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					afterPlanning(func() { fake.RemoveDNSZone("example.com") }),
+				}},
+			},
+		},
+	})
+	if n := fake.Calls()["bulkDeleteDnsZoneRecords"]; n != 1 {
+		t.Errorf("bulkDeleteDnsZoneRecords called %d times, want once: the test must reach the deletion", n)
+	}
+}
+
+// afterPlanning runs between the plan and the apply of a test step.
+type afterPlanning func()
+
+func (f afterPlanning) CheckPlan(context.Context, plancheck.CheckPlanRequest, *plancheck.CheckPlanResponse) {
+	f()
 }
