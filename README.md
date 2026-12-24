@@ -100,7 +100,9 @@ answer's `Retry-After`, given in seconds or as a date, up to 5 minutes. OpenTofu
 shows nothing while a call waits, so a long wait looks like a run that hangs.
 When Contabo asks for more than 5 minutes, the provider therefore stops at once
 and the error says how long Contabo wants to be left alone; an earlier try would
-only be refused again. Ctrl-C ends a wait early.
+only be refused again. The same goes for the login, and there for all calls at
+once: none of them logs in again before the time Contabo asked for is over.
+Ctrl-C ends a wait early.
 
 ## Develop
 
