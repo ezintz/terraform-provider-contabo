@@ -126,12 +126,18 @@ no more when they run twice. Two others need care:
   - it was not: set `CONTABO_INSTALL_AGAIN` to the request id in the error for the
     next plan and apply (several ids are separated by commas).
 
-  What this relies on was seen at Contabo: a server given another image reported it, and the status `installing`, at the first
-  look after the call, and `running` about 30 seconds later. The 15 minutes are a
+  What this relies on was seen at Contabo. A server given another
+  image reported it, and the status `installing`, at the first look after the call,
+  and `running` about 30 seconds later. The audit log had an entry at the moment of the
+  call, also when the image stayed the same. That
+  the log names the request id the client sent was shown with a tag; the log of servers
+  has the same fields, and everything seen in it fits. Contabo promises none of this,
+  so a missing entry alone does not count as "not installed". The 15 minutes are a
   choice and not a figure from Contabo: they leave room for a call that is accepted
-  but has to wait for its turn, which nobody has seen. That the audit log has an
-  entry with the request id is only what the API description says. An installation
-  that keeps the image shows in nothing but the status and that log.
+  but has to wait for its turn, which nobody has seen.
+
+  If the log shows that somebody else has begun to install the server since the lost
+  call, the plan fails as well, because installing again could erase their work.
 - **Ordering a server** or anything else that costs money is also sent once, but
   the state cannot note an object whose id is not known. Look into the customer
   panel before applying again, or a second one may be ordered.

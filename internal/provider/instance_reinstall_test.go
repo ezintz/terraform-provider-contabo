@@ -44,9 +44,9 @@ func installs(t *testing.T, fake *fakeapi.Server, want int, steps ...resource.Te
 	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
 }
 
-func countOldImageAfter(t *testing.T, d time.Duration) {
+func countOldImageAtOnce(t *testing.T) {
 	before := oldImageCounts
-	oldImageCounts = d
+	oldImageCounts = 0
 	t.Cleanup(func() { oldImageCounts = before })
 }
 
@@ -160,7 +160,7 @@ func TestAReinstallationThatNeverArrivedIsSentAgain(t *testing.T) {
 		resource.TestStep{Config: two, ExpectError: lostNow},
 		resource.TestStep{Config: two, ExpectError: regexp.MustCompile(`(?s)still\s+reports\s+the\s+old\s+image.*plan\s+again`)},
 		resource.TestStep{
-			PreConfig: func() { countOldImageAfter(t, 0) },
+			PreConfig: func() { countOldImageAtOnce(t) },
 			Config:    two,
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(web, "user_data", "two"), resource.TestCheckResourceAttr(web, "image_id", "image-2")),
@@ -171,7 +171,7 @@ func TestAReinstallationThatNeverArrivedIsSentAgain(t *testing.T) {
 
 // While the server is neither running nor stopped, the old image proves nothing.
 func TestTheOldImageOfAnUnsettledServerProvesNothing(t *testing.T) {
-	countOldImageAfter(t, 0)
+	countOldImageAtOnce(t)
 	fake := fakeapi.New(t)
 	lost := firstReinstallLost
 	lost.undelivered = true
@@ -359,4 +359,74 @@ func TestTheOldImageCountsAfterAQuarterOfAnHour(t *testing.T) {
 			t.Errorf("after %s the reader is told %q, want the time %s", age, why, again)
 		}
 	}
+}
+
+func reinstalling(at time.Time) (map[string]any, map[string]any) {
+	return map[string]any{"instanceId": theServer, "timestamp": at.UTC().Format("2006-01-02T15:04:05.000Z")},
+		map[string]any{"prev": map[string]any{"status": nil}, "new": map[string]any{"status": "reinstalling"}}
+}
+
+// Otherwise the old image and the time passed would be enough to send the call again.
+func TestAnInstallationBySomebodyElseIsNotErased(t *testing.T) {
+	fake := fakeapi.New(t)
+	countOldImageAtOnce(t)
+	lost := firstReinstallLost
+	lost.undelivered = true
+	lost.before(t, fake)
+	two := instanceConfig(fake, `image_id = "image-2"`)
+	installs(t, fake, 0,
+		resource.TestStep{Config: instanceConfig(fake, `image_id = "image-1"`)},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		resource.TestStep{
+			PreConfig: func() {
+				about, changes := reinstalling(time.Now())
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", about, changes)
+			},
+			Config: two, ExpectError: regexp.MustCompile(`(?s)an\s+installation\s+of\s+this\s+server\s+began\s+on.*under\s+another\s+request\s+id`),
+		},
+	)
+}
+
+func TestOnlyAnInstallationAfterTheLostCallCounts(t *testing.T) {
+	fake := fakeapi.New(t)
+	countOldImageAtOnce(t)
+	lost := firstReinstallLost
+	lost.undelivered = true
+	lost.before(t, fake)
+	two := instanceConfig(fake, `image_id = "image-2"`)
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `image_id = "image-1"`)},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		resource.TestStep{
+			PreConfig: func() {
+				about, changes := reinstalling(time.Now().Add(-10 * time.Minute))
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", about, changes)
+				// Contabo's own changes to a server, and an entry without any.
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": theServer, "traceId": nil},
+					map[string]any{"prev": map[string]any{"ramMb": 1}, "new": map[string]any{"ramMb": 2}})
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": theServer, "timestamp": time.Now().UTC().Format(time.RFC3339)}, nil)
+			},
+			Config: two,
+		},
+	)
+}
+
+func TestTheStandInLogsAnInstallationAsContaboDoes(t *testing.T) {
+	fake := fakeapi.New(t)
+	const log = "data.contabo_instance_audits.log"
+	var checks []resource.TestCheckFunc
+	for i, status := range []string{"reinstalling", "transferring", "installing", "running"} {
+		checks = append(checks, resource.TestMatchResourceAttr(log, fmt.Sprintf("entries.%d.changes", i), regexp.MustCompile(`"new":\{"status":"`+status+`"\}`)))
+		if i > 0 {
+			checks = append(checks, resource.TestCheckResourceAttrPair(log, "entries.0.request_id", log, fmt.Sprintf("entries.%d.request_id", i)))
+		}
+	}
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`)},
+		resource.TestStep{
+			Config: instanceConfig(fake, `user_data = "two"`) + "data \"contabo_instance_audits\" \"log\" { instance_id = " + web + ".id }\n",
+			Check:  resource.ComposeAggregateTestCheckFunc(append(checks, resource.TestCheckResourceAttr(log, "entries.#", "4"))...),
+		},
+	)
 }
