@@ -113,10 +113,10 @@ open whether Contabo did what it was asked. The provider repeats only calls that
 no more when they run twice. Two others need care:
 
 - **Installing a server again** erases its disk. The provider sends that call once,
-  then looks for about a minute whether Contabo is carrying it out. If nothing shows
-  it, the apply fails and the state file notes the call, with its request id and
-  the values, of `user_data` only a digest. The next plan looks again, in Contabo's audit log and at
-  the image the server reports. If the server was installed, the new values are
+  and looks at the server while it waits for the answer and for about a minute after
+  losing it. If nothing shows that Contabo is carrying it out, the apply fails and the state file notes the call, with its request id and
+  the values, of `user_data` only a digest. The next plan looks again, in Contabo's
+  audit log and at the image the server reports. If the server was installed, the new values are
   recorded and nothing is installed. If the image was to change and the old one is
   still there after an hour, the call is sent again. If neither can be told, the
   plan fails and nothing is erased; the error says what to check and how to go on:
@@ -124,6 +124,10 @@ no more when they run twice. Two others need care:
     next apply records the values of the configuration without installing;
   - it was not: set `CONTABO_INSTALL_AGAIN` to the request id in the error for the
     next plan and apply (several ids are separated by commas).
+  What this relies on was seen at Contabo: a server given another image reported it, and the status `installing`, at the first
+  look after the call, and `running` about 30 seconds later. That the audit log has an
+  entry with the request id is only what the API description says. An installation
+  that keeps the image shows in nothing but the status and that log.
 - **Ordering a server** or anything else that costs money is also sent once, but
   the state cannot note an object whose id is not known. Look into the customer
   panel before applying again, or a second one may be ordered.

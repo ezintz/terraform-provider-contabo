@@ -131,7 +131,7 @@ func (r *instanceResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"orders another. `prevent_destroy` in a `lifecycle` block guards against all of this.\n\n" +
 			"Changing `image_id`, `ssh_keys`, `root_password`, `user_data`, `default_user` or `application_id` installs the same server " +
 			"again, which **erases its disk**. The plan warns about it.\n\n" +
-			"If the answer to such a call is lost, OpenTofu looks for signs that Contabo carried it out: a status of `installing` right afterwards, " +
+			"If the answer to such a call is lost, OpenTofu looks for signs that Contabo carried it out: a status of `installing` during the call or right afterwards, " +
 			"the new image, or an entry in Contabo's audit log. If it finds one, it records the new values and installs nothing more. It sends the call " +
 			"again only if the image was to change and the server still reports the old one an hour later. If it cannot tell, it installs nothing, " +
 			"and the plan fails with an error that says how to go on: import the server again if it was installed, or set the environment variable " +
