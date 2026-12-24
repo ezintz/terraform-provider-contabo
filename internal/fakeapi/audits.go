@@ -40,6 +40,10 @@ var auditPaths = []string{
 func (s *Server) AddAudit(path, action string, about map[string]any, changes map[string]any) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.addAudit(path, action, about, changes)
+}
+
+func (s *Server) addAudit(path, action string, about map[string]any, changes map[string]any) {
 	if _, known := s.audits.byPath[path]; !known {
 		s.t.Fatalf("fake Contabo: %s is not an audit log", path)
 	}

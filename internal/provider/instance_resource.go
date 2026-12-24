@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -43,6 +42,10 @@ const (
 	// importedKey marks a server that was imported and not changed since. See
 	// changed.
 	importedKey = "imported"
+
+	// looksForReinstall is how often a server is looked at for a sign that a new
+	// installation has begun.
+	looksForReinstall = 12
 )
 
 type instanceResource struct{ resourceClient }
@@ -128,6 +131,11 @@ func (r *instanceResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"orders another. `prevent_destroy` in a `lifecycle` block guards against all of this.\n\n" +
 			"Changing `image_id`, `ssh_keys`, `root_password`, `user_data`, `default_user` or `application_id` installs the same server " +
 			"again, which **erases its disk**. The plan warns about it.\n\n" +
+			"If the answer to such a call is lost, OpenTofu looks for signs that Contabo carried it out: a status of `installing` right afterwards, " +
+			"the new image, or an entry in Contabo's audit log. If it finds one, it records the new values and installs nothing more. It sends the call " +
+			"again only if the image was to change and the server still reports the old one an hour later. If it cannot tell, it installs nothing, " +
+			"and the plan fails with an error that says how to go on: import the server again if it was installed, or set the environment variable " +
+			"`CONTABO_INSTALL_AGAIN` to the request id named there if it was not. A change to yet other values is carried out in any case.\n\n" +
 			"OpenTofu waits until the server is installed and running. If that takes longer than the time limit or fails, the server is " +
 			"ordered all the same, and OpenTofu marks it to be replaced at the next apply; run `tofu untaint` on it to keep it.\n\n" +
 			"After `tofu import`, what Contabo does not report (`root_password`, `user_data`, `license`, `period` and the add-ons) is taken " +
@@ -304,6 +312,17 @@ func (m *instanceResourceModel) mustReplace(before instanceResourceModel, import
 	return paths
 }
 
+// installationIsOpen reports whether a value the server is installed with becomes
+// known only during the apply.
+func (m *instanceResourceModel) installationIsOpen() bool {
+	for _, value := range m.installationArguments() {
+		if value.IsUnknown() {
+			return true
+		}
+	}
+	return false
+}
+
 // checkChange refuses what Contabo's API cannot do.
 func (m *instanceResourceModel) checkChange(before instanceResourceModel, imported bool, diags *diag.Diagnostics) {
 	if changed(before.Region, m.Region, imported) {
@@ -361,9 +380,36 @@ func (r *instanceResource) ModifyPlan(ctx context.Context, req resource.ModifyPl
 				"costs money until the end of its term.", paths))
 		return
 	}
+	lost := lostReinstalls(ctx, req.Private, &resp.Diagnostics)
+	var config instanceResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	if plan.mustReinstall(state, imported) {
-		resp.Diagnostics.AddWarning(fmt.Sprintf("Server %d will be installed again and lose its data", id),
-			"The planned change takes effect only by installing the server again, which erases its disk.")
+		found := notCarriedOut
+		if len(lost) > 0 && !config.installationIsOpen() {
+			found, lost = r.decide(ctx, id, lost, config, &resp.Diagnostics)
+			// What was found out here goes with the plan, so that applying it does
+			// what it announced.
+			keepLostReinstalls(ctx, resp.Private, lost, &resp.Diagnostics)
+		}
+		switch found {
+		case notCarriedOut:
+			resp.Diagnostics.AddWarning(fmt.Sprintf("Server %d will be installed again and lose its data", id),
+				"The planned change takes effect only by installing the server again, which erases its disk.")
+		case carriedOut:
+			resp.Diagnostics.AddWarning(fmt.Sprintf("Server %d has already been installed again", id),
+				"An earlier apply lost the answer to its call, but Contabo carried it out. The planned change only records that: nothing is installed "+
+					"and the disk stays as it is.")
+		}
+	} else if len(lost) > 0 && !lost[len(lost)-1].satisfies(config) {
+		l := lost[len(lost)-1]
+		resp.Diagnostics.AddWarning(fmt.Sprintf("Server %d may have been installed with other values", id),
+			fmt.Sprintf("On %s an apply asked Contabo to install server %d with values that are no longer in the configuration, and the answer was lost "+
+				"(request id %s). OpenTofu therefore cannot promise that the server has what the configuration says. Find out on the server or "+
+				"in the customer panel. To end this warning, run `tofu state rm` with its address and `tofu import` with its address and %d.",
+				l.SentAt.UTC().Format(time.RFC3339), id, l.RequestID, id))
 	}
 	if imported && plan.adopts(state) {
 		resp.Diagnostics.AddWarning(fmt.Sprintf("Values of the imported server %d are taken over unchecked", id),
@@ -620,35 +666,6 @@ func (r *instanceResource) power(ctx context.Context, limit time.Duration, id in
 	return server, err
 }
 
-// reinstall reports whether Contabo has accepted the installation, which can be
-// true together with an error of the waiting that follows.
-func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, id int64, plan instanceResourceModel) (bool, error) {
-	before, err := readInstance(ctx, r.client, id)
-	if err != nil {
-		return false, err
-	}
-	var diags diag.Diagnostics
-	body := contabo.ReinstallInstanceRequest{
-		ImageId:       plan.ImageID.ValueString(),
-		SshKeys:       setOfIDs(ctx, plan.SSHKeys, &diags),
-		RootPassword:  plan.RootPassword.ValueInt64Pointer(),
-		UserData:      given(plan.UserData),
-		DefaultUser:   (*contabo.ReinstallInstanceRequestDefaultUser)(given(plan.DefaultUser)),
-		ApplicationId: given(plan.ApplicationID),
-	}
-	if diags.HasError() {
-		return false, errors.New(diags.Errors()[0].Detail())
-	}
-	if _, err := r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{}, body); err != nil {
-		if mayHaveActed(err) {
-			err = fmt.Errorf("%w\n\nThe installation may have started all the same. Check server %d in the customer panel before applying again: "+
-				"the next apply installs it once more and erases what is on it by then", err, id)
-		}
-		return false, err
-	}
-	return true, r.waitForReinstall(ctx, limit, id, before.Status)
-}
-
 // waitForReinstall gives Contabo a dozen looks to leave the status the server
 // had before: until the installation has begun, "running" still means the old
 // system and "error" the old fault. After that, "running" is believed, in case
@@ -663,7 +680,7 @@ func (r *instanceResource) waitForReinstall(ctx context.Context, limit time.Dura
 		}
 		looks++
 		begun = begun || current.Status != before
-		return begun || looks >= 12, nil
+		return begun || looks >= looksForReinstall, nil
 	})
 	if err != nil {
 		return err
@@ -689,6 +706,9 @@ func (r *instanceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 	state.report(current)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	if lost := lostReinstalls(ctx, req.Private, &resp.Diagnostics); len(lost) > 0 && lost[len(lost)-1].shownBy(state) {
+		keepLostReinstalls(ctx, resp.Private, nil, &resp.Diagnostics)
+	}
 }
 
 func (r *instanceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -749,20 +769,41 @@ func (r *instanceResource) Update(ctx context.Context, req resource.UpdateReques
 	save()
 
 	if plan.mustReinstall(state, imported) {
-		accepted, err := r.reinstall(ctx, limit, id, plan)
+		var config instanceResourceModel
+		resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+		lost := lostReinstalls(ctx, req.Private, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		found, lost := r.decide(ctx, id, lost, config, &resp.Diagnostics)
+		keepLostReinstalls(ctx, resp.Private, lost, &resp.Diagnostics)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+		accepted, err := found == carriedOut, error(nil)
+		if accepted {
+			err = r.waitForLostReinstall(ctx, limit, id, &state)
+		} else {
+			var call *lostReinstall
+			accepted, call, err = r.reinstall(ctx, limit, state, plan)
+			if call != nil {
+				keepLostReinstalls(ctx, resp.Private, append(lost, *call), &resp.Diagnostics)
+			}
+		}
 		if accepted {
 			// Also when the waiting failed: the disk is erased already, and
 			// must not be erased once more after somebody repaired the server.
-			state.ImageID, state.ApplicationID, state.DefaultUser = plan.ImageID, known(plan.ApplicationID, state.ApplicationID), known(plan.DefaultUser, state.DefaultUser)
-			state.SSHKeys = known(plan.SSHKeys, state.SSHKeys)
-			state.RootPassword, state.UserData = plan.RootPassword, plan.UserData
+			state.installed(plan)
 			save()
+			keepLostReinstalls(ctx, resp.Private, nil, &resp.Diagnostics)
 		}
 		if err != nil {
 			apiFailure(&resp.Diagnostics, "install the server again", err)
 			return
 		}
-		state.PowerState = types.StringValue(powerRunning)
+		if found != carriedOut {
+			state.PowerState = types.StringValue(powerRunning)
+		}
 	}
 
 	if changed(state.PowerState, plan.PowerState, false) {

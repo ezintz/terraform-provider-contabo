@@ -130,7 +130,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 - `POST /v1/compute/instances` (createInstance): `instance_resource`
 - `GET /v1/compute/instances/{instanceId}` (retrieveInstance): `instance`
 - `PATCH /v1/compute/instances/{instanceId}` (patchInstance): `instance_resource`
-- `PUT /v1/compute/instances/{instanceId}` (reinstallInstance): `instance_resource`
+- `PUT /v1/compute/instances/{instanceId}` (reinstallInstance): `instance_reinstall`
 - `POST /v1/compute/instances/{instanceId}/cancel` (cancelInstance): `instance_resource`
 - `GET /v1/compute/instances/{instanceId}/products/available` (retrieveAvailableInstanceProducts): `instance_products_data_source`
 - `POST /v1/compute/instances/{instanceId}/regionChange` (requestRegionChange): `instance_command_resource`
@@ -139,7 +139,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 
 ## Instances Audits
 
-- `GET /v1/compute/instances/audits` (retrieveInstancesAuditsList): `area_audits`
+- `GET /v1/compute/instances/audits` (retrieveInstancesAuditsList): `area_audits`, `instance_reinstall`
 
 ## Object Storages
 
