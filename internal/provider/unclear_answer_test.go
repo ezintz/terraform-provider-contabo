@@ -53,6 +53,15 @@ func TestAnUndocumentedAnswerIsNotTakenForARefusal(t *testing.T) {
 				},
 			}
 		},
+		"server installed again, then applied again": func(fake *fakeapi.Server, status int) []resource.TestStep {
+			fake.HideReinstallations()
+			return []resource.TestStep{
+				{Config: instanceConfig(fake, `user_data = "one"`)},
+				{PreConfig: func() { fake.Misreport("reinstallInstance", status) }, Config: instanceConfig(fake, `user_data = "two"`), ExpectError: says(fmt.Sprint(status))},
+				{PreConfig: func() { fake.Accept() }, Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused},
+				{Config: instanceConfig(fake, `user_data = "one"`), PlanOnly: true, Check: called(fake, "reinstallInstance", 1)},
+			}
+		},
 		"server cancelled": func(fake *fakeapi.Server, status int) []resource.TestStep {
 			return []resource.TestStep{
 				{Config: instanceConfig(fake, "")},
