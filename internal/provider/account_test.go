@@ -1,9 +1,13 @@
 package provider
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
+	"os/exec"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/echoprovider"
@@ -150,6 +154,11 @@ provider "echo" {
   }
 }
 resource "echo" "seen" {}`,
+				ExpectNonEmptyPlan: plansListEphemerals(t),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPreRefresh:  []plancheck.PlanCheck{nothingButEphemerals{}},
+					PostApplyPostRefresh: []plancheck.PlanCheck{nothingButEphemerals{}},
+				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestMatchResourceAttr("echo.seen", "data.sso.sso_token", regexp.MustCompile(`^sso-\d+$`)),
 					resource.TestMatchResourceAttr("echo.seen", "data.sso.url", regexp.MustCompile(`^https://my.contabo.com/account/sso/sso-\d+$`)),
@@ -172,5 +181,34 @@ ephemeral "contabo_account_token" "other" {
 	})
 	if got := fake.DefaultAccount(); got != "DE/54321" {
 		t.Errorf("asking for tokens changed the default account to %s", got)
+	}
+}
+
+// plansListEphemerals reports whether the installed tofu names the ephemeral
+// resources it will open among the changes of a JSON plan. 1.11 does, later
+// versions do not. The test library takes such a plan for one with changes.
+func plansListEphemerals(t *testing.T) bool {
+	t.Helper()
+	out, err := exec.Command("tofu", "version", "-json").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var installed struct {
+		Version string `json:"terraform_version"`
+	}
+	if err := json.Unmarshal(out, &installed); err != nil {
+		t.Fatal(err)
+	}
+	return strings.HasPrefix(installed.Version, "1.11.")
+}
+
+type nothingButEphemerals struct{}
+
+func (nothingButEphemerals) CheckPlan(_ context.Context, req plancheck.CheckPlanRequest, resp *plancheck.CheckPlanResponse) {
+	for _, change := range req.Plan.ResourceChanges {
+		if change.Mode != "ephemeral" && !change.Change.Actions.NoOp() {
+			resp.Error = fmt.Errorf("%s is planned to change: %v", change.Address, change.Change.Actions)
+			return
+		}
 	}
 }
