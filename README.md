@@ -124,7 +124,8 @@ How the pieces fit:
   description; `client.go` adds what the description cannot say: the login, a
   request id per call, and which failed calls are safe to repeat (a refused
   `POST` is only repeated on "too many requests", because repeating it after a
-  gateway error could order a second server).
+  gateway error could order a second server; after an internal error, 500, only
+  a `GET` is repeated).
 - `internal/provider` holds one file per resource or data source.
 - `internal/fakeapi` is the stand-in for Contabo the tests run against. It checks
   every request and every one of its own answers against the description.

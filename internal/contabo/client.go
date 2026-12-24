@@ -211,13 +211,16 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 // worthRepeating decides whether a refused call is sent again. 429 means
 // Contabo did not act on it, so any call may be repeated. 502, 503 and 504
 // leave open whether it acted, so only calls that are safe to run twice are:
-// repeating a POST could order a second server.
+// repeating a POST could order a second server. A 500 comes from Contabo itself
+// and may follow a change made halfway, so after it only a GET is repeated.
 func (t *transport) worthRepeating(method string, status int) bool {
 	switch status {
 	case http.StatusTooManyRequests:
 		return true
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return repeatable(method)
+	case http.StatusInternalServerError:
+		return method == http.MethodGet
 	}
 	return false
 }
