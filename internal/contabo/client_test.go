@@ -9,11 +9,16 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/ezintz/terraform-provider-contabo/api"
 )
 
 // contaboDouble stands in for both of Contabo's servers: the login server
@@ -240,8 +245,157 @@ func TestRepeatsAReadOnGatewayErrorsUntilTheLimit(t *testing.T) {
 	}
 }
 
+func TestRepeatsOnlyReadsAfterAnInternalError(t *testing.T) {
+	ctx := context.Background()
+	for method, call := range map[string]func(c *ClientWithResponses) error{
+		http.MethodGet: func(c *ClientWithResponses) error {
+			_, err := c.RetrieveTagWithResponse(ctx, 7, &RetrieveTagParams{})
+			return err
+		},
+		http.MethodPost: func(c *ClientWithResponses) error {
+			_, err := c.CreateTagWithResponse(ctx, &CreateTagParams{}, CreateTagRequest{Name: "web", Color: "#0A78C3"})
+			return err
+		},
+		http.MethodPatch: func(c *ClientWithResponses) error {
+			_, err := c.UpdateTagWithResponse(ctx, 7, &UpdateTagParams{}, UpdateTagRequest{})
+			return err
+		},
+		http.MethodPut: func(c *ClientWithResponses) error {
+			_, err := c.ReinstallInstanceWithResponse(ctx, 7, &ReinstallInstanceParams{}, ReinstallInstanceRequest{})
+			return err
+		},
+		http.MethodDelete: func(c *ClientWithResponses) error {
+			_, err := c.DeleteTagWithResponse(ctx, 7, &DeleteTagParams{})
+			return err
+		},
+	} {
+		t.Run(method, func(t *testing.T) {
+			d := newDouble(t, failThen(2, http.StatusInternalServerError, nil))
+			var waits []time.Duration
+			err := call(d.client(t, &waits))
+			for _, sent := range d.calls {
+				if sent.method != method {
+					t.Fatalf("sent %s, want %s", sent.method, method)
+				}
+			}
+			if method == http.MethodGet {
+				if err != nil || len(d.calls) != 3 || len(waits) != 2 {
+					t.Errorf("%d tries, waits %v, err %v; want the third try to succeed after two waits", len(d.calls), waits, err)
+				}
+				return
+			}
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusInternalServerError || len(d.calls) != 1 {
+				t.Errorf("%d tries, err %v; want one try and the 500", len(d.calls), err)
+			}
+		})
+	}
+}
+
+// These do more when they run twice, whatever their method promises.
+func TestSendsACommandOnlyOnce(t *testing.T) {
+	ctx := context.Background()
+	for name, command := range map[string]func(c *ClientWithResponses) error{
+		"reinstallation": func(c *ClientWithResponses) error {
+			_, err := c.ReinstallInstanceWithResponse(ctx, 7, &ReinstallInstanceParams{}, ReinstallInstanceRequest{})
+			return err
+		},
+		"new client secret": func(c *ClientWithResponses) error {
+			_, err := c.GenerateClientSecretWithResponse(ctx, &GenerateClientSecretParams{})
+			return err
+		},
+		"revoked transfer": func(c *ClientWithResponses) error {
+			_, err := c.RevokeDomainTransferOutWithResponse(ctx, "example.com", &RevokeDomainTransferOutParams{})
+			return err
+		},
+	} {
+		t.Run(name+" after a gateway error", func(t *testing.T) {
+			for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
+				d := newDouble(t, failThen(99, status, nil))
+				err := command(d.client(t, nil))
+				var apiErr *APIError
+				if !errors.As(err, &apiErr) || apiErr.StatusCode != status || len(d.calls) != 1 {
+					t.Errorf("status %d: %d tries, err %v; want one try and the error", status, len(d.calls), err)
+				}
+			}
+		})
+
+		t.Run(name+" after a connection that broke", func(t *testing.T) {
+			d := newDouble(t, func(w http.ResponseWriter, _ *http.Request) {
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				conn.Close()
+			})
+			err := command(d.client(t, nil))
+			// No answer came back, so nothing but the lock orders this read after
+			// the stand-in's write.
+			d.mu.Lock()
+			tries := len(d.calls)
+			d.mu.Unlock()
+			if err == nil || tries != 1 {
+				t.Errorf("%d tries, err %v; want one try and an error", tries, err)
+			}
+		})
+
+		t.Run(name+" again when Contabo did not act on it", func(t *testing.T) {
+			d := newDouble(t, failThen(99, http.StatusTooManyRequests, nil))
+			if err := command(d.client(t, nil)); err == nil || len(d.calls) != defaultAttempts {
+				t.Errorf("%d tries, err %v; want %d tries", len(d.calls), err, defaultAttempts)
+			}
+		})
+	}
+}
+
+// Every PUT and DELETE of Contabo's description, so that one it adds is looked at
+// before it is repeated. A new PUT is not repeated until somebody allows it.
+func TestRepeatsAPutOrDeleteOnlyWhenItSetsOrRemovesOneThing(t *testing.T) {
+	want := map[string]bool{
+		"updatePtrRecord": true, "updateRole": true, "putFirewall": true, "updateHandle": true, "setDnsSecKeys": true,
+		"reinstallInstance": false, "generateClientSecret": false,
+
+		"deleteTag": true, "deleteAssignment": true, "deletePtrRecord": true, "deleteDnsZone": true, "deleteDnsZoneRecord": true,
+		"bulkDeleteDnsZoneRecords": true, "unassignIp": true, "deleteSecret": true, "deletePrivateNetwork": true,
+		"unassignInstancePrivateNetwork": true, "deleteUser": true, "deleteRole": true, "deleteFirewall": true,
+		"unassignInstanceFirewall": true, "deleteImage": true, "deleteSnapshot": true, "removeHandle": true, "removeDnsSecKeys": true,
+		"revokeDomainTransferOut": false,
+	}
+	var description struct {
+		Paths map[string]map[string]yaml.Node
+	}
+	if err := yaml.Unmarshal(api.Description, &description); err != nil {
+		t.Fatal(err)
+	}
+	parameter := regexp.MustCompile(`\{[^}]+\}`)
+	for path, operations := range description.Paths {
+		for method, node := range operations {
+			if method != "put" && method != "delete" {
+				continue
+			}
+			var operation struct {
+				ID string `yaml:"operationId"`
+			}
+			if err := node.Decode(&operation); err != nil {
+				t.Fatal(err)
+			}
+			for _, base := range []string{"", "/a/proxy"} {
+				req := httptest.NewRequest(strings.ToUpper(method), base+parameter.ReplaceAllString(path, "7"), nil)
+				repeated, listed := want[operation.ID]
+				if got := repeatable(req); !listed || got != repeated {
+					t.Errorf("%s (%s %s): repeated = %v, want %v; in the list of this test: %v", operation.ID, method, req.URL.Path, got, repeated, listed)
+				}
+			}
+		}
+	}
+	if repeatable(httptest.NewRequest(http.MethodPut, "/v1/something/new", nil)) {
+		t.Error("a PUT nobody has looked at is repeated")
+	}
+}
+
 func TestDoesNotRepeatWhatWillNeverSucceed(t *testing.T) {
-	for _, status := range []int{400, 403, 404, 409, 500} {
+	for _, status := range []int{400, 403, 404, 409, 501} {
 		d := newDouble(t, failThen(99, status, nil))
 		_, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{})
 		if err == nil || len(d.calls) != 1 {
@@ -308,20 +462,23 @@ func TestLoginFailureExplainsItselfWithoutTheSecrets(t *testing.T) {
 }
 
 func TestLoginIsRepeatedWhileTheLoginServerIsDown(t *testing.T) {
-	d := newDouble(t, failThen(0, 0, nil))
-	var failed atomic.Int32
-	d.loginFail = func(w http.ResponseWriter) bool {
-		if failed.Add(1) > 2 {
-			return false
-		}
-		w.WriteHeader(http.StatusServiceUnavailable)
-		return true
-	}
-	if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
-		t.Fatal(err)
-	}
-	if d.logins.Load() != 3 {
-		t.Errorf("%d logins, want 3", d.logins.Load())
+	for _, status := range []int{http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			d := newDouble(t, failThen(0, 0, nil))
+			d.loginFail = func(w http.ResponseWriter) bool {
+				if d.logins.Load() > 2 {
+					return false
+				}
+				w.WriteHeader(status)
+				return true
+			}
+			if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if n := d.logins.Load(); n != 3 {
+				t.Errorf("%d logins, want 3", n)
+			}
+		})
 	}
 }
 

@@ -15,6 +15,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -180,7 +181,7 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 		case err != nil:
 			// The call may or may not have reached Contabo, so only one that
 			// changes nothing when it runs twice is sent again.
-			if ctx.Err() != nil || !repeatable(req.Method) || attempt >= t.maxAttempts {
+			if ctx.Err() != nil || !repeatable(req) || attempt >= t.maxAttempts {
 				return nil, err
 			}
 			delay = backoff(attempt)
@@ -198,7 +199,7 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 
 		default:
 			apiErr := readError(resp, req, requestID)
-			if !t.worthRepeating(req.Method, resp.StatusCode) || attempt >= t.maxAttempts {
+			if !t.worthRepeating(req, resp.StatusCode) || attempt >= t.maxAttempts {
 				return nil, apiErr
 			}
 			delay, err = retryAfter(resp.Header, backoff(attempt))
@@ -215,24 +216,47 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 // worthRepeating decides whether a refused call is sent again. 429 means
 // Contabo did not act on it, so any call may be repeated. 502, 503 and 504
 // leave open whether it acted, so only calls that are safe to run twice are:
-// repeating a POST could order a second server.
-func (t *transport) worthRepeating(method string, status int) bool {
+// repeating a POST could order a second server. A 500 comes from Contabo itself
+// and may follow a change made halfway, so after it only a GET is repeated.
+func (t *transport) worthRepeating(req *http.Request, status int) bool {
 	switch status {
 	case http.StatusTooManyRequests:
 		return true
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
-		return repeatable(method)
+		return repeatable(req)
+	case http.StatusInternalServerError:
+		return req.Method == http.MethodGet
 	}
 	return false
 }
 
-func repeatable(method string) bool {
-	switch method {
-	case http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete:
+// repeatable reports whether a call that may already have reached Contabo can
+// be sent again without doing more than it would have done once.
+func repeatable(req *http.Request) bool {
+	switch req.Method {
+	case http.MethodGet, http.MethodHead:
 		return true
+	case http.MethodPut:
+		return settingPut.MatchString(req.URL.Path)
+	case http.MethodDelete:
+		return !transferOut.MatchString(req.URL.Path)
 	}
 	return false
 }
+
+var (
+	// settingPut are the paths of the PUTs that set an object to what the request
+	// says: a PTR record, a role, the rules of a firewall, a domain contact, the
+	// DNSSEC keys of a domain. The method does not promise that at Contabo. A PUT
+	// also installs a server again, which would wipe what the first try has begun
+	// to write, and replaces the client secret, which would invalidate the secret
+	// the first try made. So a PUT that is not listed here is sent once.
+	settingPut = regexp.MustCompile(`/v1/(?:(?:dns/ptrs|roles|firewalls|domains/handles)/[^/]+|domains/[^/]+/dns-sec)$`)
+
+	// transferOut refuses the transfer of a domain. It names the domain but not
+	// the request, so a second try could refuse another one made in between.
+	transferOut = regexp.MustCompile(`/v1/domains/[^/]+/transfer-out$`)
+)
 
 // again copies the request with an unread body, because the first try has
 // consumed the original's.
