@@ -177,6 +177,7 @@ func TestAnInconclusiveAnswerIsNotTakenForARefusal(t *testing.T) {
 	} {
 		for _, status := range inconclusiveStatuses {
 			t.Run(fmt.Sprintf("%s/%d", name, status), func(t *testing.T) {
+				t.Parallel()
 				fake := fakeapi.New(t)
 				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps(fake, status)})
 			})
@@ -242,6 +243,7 @@ func TestNameServersAreDoubtedWhenTheirResultCannotBeFetched(t *testing.T) {
 func TestEveryChangeCountsWithAnotherSuccessThanTheDocumentedOne(t *testing.T) {
 	for _, key := range slices.Sorted(maps.Keys(refusalCases)) {
 		t.Run(key, func(t *testing.T) {
+			t.Parallel()
 			c := refusalCases[key]
 			fake := fakeapi.New(t)
 			fake.RestateChanges()
@@ -283,6 +285,7 @@ var createdWithoutAnswer = []string{
 func TestACreationAnsweredWithAPageIsNeitherRecordedNorHidden(t *testing.T) {
 	for _, key := range slices.Sorted(maps.Keys(refusalCases)) {
 		t.Run(key, func(t *testing.T) {
+			t.Parallel()
 			c := refusalCases[key]
 			fake := fakeapi.New(t)
 			arguments := c.arguments
