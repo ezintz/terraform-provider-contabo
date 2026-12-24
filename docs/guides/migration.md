@@ -24,6 +24,9 @@ provider with OpenTofu, against a stand-in for Contabo's API and not against a
 real account. They cover resources in the root module without `count` or
 `for_each`.
 
+You need [jq](https://jqlang.org), which reads the plan in step 6. `jq --version`
+shows whether it is installed.
+
 ## 1. Start from an empty plan
 
 With Contabo's provider still in place, run `tofu plan` and settle what it shows,
@@ -110,15 +113,20 @@ being ordered, nor a reinstallation.
 
 ```shell
 tofu plan -out=migration.tfplan
-tofu show -no-color migration.tfplan | grep -B1 'imported from'
+tofu show -json migration.tfplan |
+  jq -r '.resource_changes[]? | select(.change.importing) | "\(.address) \(.change.importing.id)"'
 ```
 
-The second command prints every address with the id it is imported from:
+The second command prints every address with the id it is imported from, one line
+for each `import` block, and nothing if the plan imports nothing:
 
 ```text
-  # contabo_secret.root will be updated in-place
-  # (imported from "20001")
+contabo_secret.root 20001
+contabo_tag_assignment.web 40001/instance/100001
 ```
+
+Use this list and not the plan on the screen: there, OpenTofu 1.11 shows the id only
+for objects that are also changed.
 
 Go on only if all of this holds:
 
