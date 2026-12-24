@@ -287,6 +287,60 @@ func TestRepeatsOnlyReadsAfterAnInternalError(t *testing.T) {
 	}
 }
 
+func TestSendsAReinstallationOnlyOnce(t *testing.T) {
+	ctx := context.Background()
+	reinstall := func(c *ClientWithResponses) error {
+		_, err := c.ReinstallInstanceWithResponse(ctx, 7, &ReinstallInstanceParams{}, ReinstallInstanceRequest{})
+		return err
+	}
+
+	t.Run("after a gateway error", func(t *testing.T) {
+		for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
+			d := newDouble(t, failThen(99, status, nil))
+			err := reinstall(d.client(t, nil))
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != status || len(d.calls) != 1 {
+				t.Errorf("status %d: %d tries, err %v; want one try and the error", status, len(d.calls), err)
+			}
+		}
+	})
+
+	t.Run("after a connection that broke", func(t *testing.T) {
+		d := newDouble(t, func(w http.ResponseWriter, _ *http.Request) {
+			conn, _, err := w.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			conn.Close()
+		})
+		err := reinstall(d.client(t, nil))
+		// No answer came back, so nothing but the lock orders this read after
+		// the stand-in's write.
+		d.mu.Lock()
+		tries := len(d.calls)
+		d.mu.Unlock()
+		if err == nil || tries != 1 {
+			t.Errorf("%d tries, err %v; want one try and an error", tries, err)
+		}
+	})
+
+	t.Run("while it is still repeated when Contabo did not act on it", func(t *testing.T) {
+		d := newDouble(t, failThen(99, http.StatusTooManyRequests, nil))
+		if err := reinstall(d.client(t, nil)); err == nil || len(d.calls) != defaultAttempts {
+			t.Errorf("%d tries, err %v; want %d tries", len(d.calls), err, defaultAttempts)
+		}
+	})
+
+	t.Run("while a PUT that sets a value is still repeated", func(t *testing.T) {
+		d := newDouble(t, failThen(99, http.StatusBadGateway, nil))
+		_, err := d.client(t, nil).UpdatePtrRecordWithResponse(ctx, "203.0.113.7", &UpdatePtrRecordParams{}, UpdatePtrRecordRequest{Ptr: "host.example.com"})
+		if err == nil || len(d.calls) != defaultAttempts {
+			t.Errorf("%d tries, err %v; want %d tries", len(d.calls), err, defaultAttempts)
+		}
+	})
+}
+
 func TestDoesNotRepeatWhatWillNeverSucceed(t *testing.T) {
 	for _, status := range []int{400, 403, 404, 409, 501} {
 		d := newDouble(t, failThen(99, status, nil))
