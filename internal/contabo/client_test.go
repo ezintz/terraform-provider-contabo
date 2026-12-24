@@ -240,8 +240,55 @@ func TestRepeatsAReadOnGatewayErrorsUntilTheLimit(t *testing.T) {
 	}
 }
 
+func TestRepeatsOnlyReadsAfterAnInternalError(t *testing.T) {
+	ctx := context.Background()
+	for method, call := range map[string]func(c *ClientWithResponses) error{
+		http.MethodGet: func(c *ClientWithResponses) error {
+			_, err := c.RetrieveTagWithResponse(ctx, 7, &RetrieveTagParams{})
+			return err
+		},
+		http.MethodPost: func(c *ClientWithResponses) error {
+			_, err := c.CreateTagWithResponse(ctx, &CreateTagParams{}, CreateTagRequest{Name: "web", Color: "#0A78C3"})
+			return err
+		},
+		http.MethodPatch: func(c *ClientWithResponses) error {
+			_, err := c.UpdateTagWithResponse(ctx, 7, &UpdateTagParams{}, UpdateTagRequest{})
+			return err
+		},
+		http.MethodPut: func(c *ClientWithResponses) error {
+			_, err := c.ReinstallInstanceWithResponse(ctx, 7, &ReinstallInstanceParams{}, ReinstallInstanceRequest{})
+			return err
+		},
+		http.MethodDelete: func(c *ClientWithResponses) error {
+			_, err := c.DeleteTagWithResponse(ctx, 7, &DeleteTagParams{})
+			return err
+		},
+	} {
+		t.Run(method, func(t *testing.T) {
+			d := newDouble(t, failThen(2, http.StatusInternalServerError, nil))
+			var waits []time.Duration
+			err := call(d.client(t, &waits))
+			for _, sent := range d.calls {
+				if sent.method != method {
+					t.Fatalf("sent %s, want %s", sent.method, method)
+				}
+			}
+			if method == http.MethodGet {
+				if err != nil || len(d.calls) != 3 || len(waits) != 2 {
+					t.Errorf("%d tries, waits %v, err %v; want the third try to succeed after two waits", len(d.calls), waits, err)
+				}
+				return
+			}
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusInternalServerError || len(d.calls) != 1 {
+				t.Errorf("%d tries, err %v; want one try and the 500", len(d.calls), err)
+			}
+		})
+	}
+}
+
 func TestDoesNotRepeatWhatWillNeverSucceed(t *testing.T) {
-	for _, status := range []int{400, 403, 404, 409, 500} {
+	for _, status := range []int{400, 403, 404, 409, 501} {
 		d := newDouble(t, failThen(99, status, nil))
 		_, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{})
 		if err == nil || len(d.calls) != 1 {
