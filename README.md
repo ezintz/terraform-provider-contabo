@@ -19,10 +19,10 @@ networks, object storage, DNS, domains, users and roles.
 > `contabo_dns_records`, reverse DNS names, users, domains, troubleshooting
 > runs, and everything that orders or cancels.
 
-This provider is built and tested for OpenTofu 1.11 and later only. Terraform is
-neither tested nor supported. The word appears in the repository name and in the
-name of the plugin file because OpenTofu and its registry look for
-`terraform-provider-<name>`.
+This provider is built for OpenTofu 1.11 and later only. Every change is tested
+with 1.11, 1.12 and 1.13. Terraform is neither tested nor supported. The word
+appears in the repository name and in the name of the plugin file because
+OpenTofu and its registry look for `terraform-provider-<name>`.
 
 It is not made or endorsed by Contabo. Contabo publishes
 [a provider of its own](https://github.com/contabo/terraform-provider-contabo),
