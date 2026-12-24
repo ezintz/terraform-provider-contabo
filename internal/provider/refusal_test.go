@@ -415,7 +415,7 @@ func TestRefusedCalls(t *testing.T) {
 			t.Errorf("a resource calls %s, but no test here lets Contabo refuse it", operation)
 		}
 	}
-	t.Logf("all %d operations with which a resource changes something were refused", len(changes))
+	t.Logf("looked for a refusal of each of the %d operations with which a resource changes something", len(changes))
 }
 
 // changesOfResources lists the operations other than reads that the code of a
