@@ -183,15 +183,21 @@ func (r *secretResource) Update(ctx context.Context, req resource.UpdateRequest,
 	body := contabo.UpdateSecretRequest{Name: plan.Name.ValueStringPointer()}
 	switch {
 	case !config.ValueWO.IsNull():
-		// Also sent when the configuration moves from `value` to `value_wo`,
-		// which is the only moment the two could differ unnoticed.
-		if !plan.ValueWOVersion.Equal(state.ValueWOVersion) {
+		// The version may have been set beside a stored `value` already, so it need
+		// not change when the configuration moves from there to `value_wo`.
+		if !plan.ValueWOVersion.Equal(state.ValueWOVersion) || !state.Value.IsNull() {
 			body.Value = config.ValueWO.ValueStringPointer()
 		}
 	case !plan.Value.Equal(state.Value):
 		body.Value = plan.Value.ValueStringPointer()
 	}
-	if _, err := r.client.UpdateSecretWithResponse(ctx, id, &contabo.UpdateSecretParams{}, body); err != nil {
+	reply, err := r.client.UpdateSecretWithResponse(ctx, id, &contabo.UpdateSecretParams{}, body)
+	if err == nil && reply.JSON200 == nil {
+		// Nothing would ever show that Contabo has not got a value that is
+		// recorded here, so an answer that does not promise it is no success.
+		err = unexpectedAnswer(reply)
+	}
+	if err != nil {
 		apiFailure(&resp.Diagnostics, "change the secret", err)
 		return
 	}

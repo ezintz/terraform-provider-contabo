@@ -428,12 +428,20 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 		body.Handles = &handles
 	}
 	if body.Nameservers != nil || body.Handles != nil {
-		if _, err := r.client.UpdateDomainWithResponse(ctx, name, &contabo.UpdateDomainParams{}, body); err != nil {
+		reply, err := r.client.UpdateDomainWithResponse(ctx, name, &contabo.UpdateDomainParams{}, body)
+		if err != nil {
 			apiFailure(&resp.Diagnostics, "change the domain", err)
 			return
 		}
-		seen, err := r.settled(ctx, limit, "the change of "+name, name)
+		var seen *contabo.DomainResponse
+		if reply.JSON200 == nil {
+			err = unexpectedAnswer(reply)
+		} else {
+			seen, err = r.settled(ctx, limit, "the change of "+name, name)
+		}
 		if err != nil {
+			state.doubtAddresses(plan.Nameservers)
+			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 			apiFailure(&resp.Diagnostics, "change the domain", err)
 			return
 		}
@@ -441,6 +449,10 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 			resp.Diagnostics.AddError("Contabo could not change "+name, domainFailure(*seen))
 			return
 		}
+		// Saved before the steps below, which can fail: no refresh would correct
+		// the addresses of the name servers.
+		state.Nameservers, state.Handles = plan.Nameservers, plan.Handles
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	}
 
 	if plan.Cancelled.ValueBool() && !state.Cancelled.ValueBool() {
@@ -457,6 +469,29 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 	plan.settleInto(current)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+}
+
+// doubtAddresses is for a change that Contabo may or may not have carried out.
+// Contabo does not report the addresses of a name server, so recording the old or
+// the new ones would make the next plan miss a difference in one of the two cases.
+// An empty set equals neither, because a configuration cannot have one, and so
+// the addresses are sent again whatever the configuration says by then.
+func (m *domainResourceModel) doubtAddresses(planned []domainNameserverModel) {
+	unknown := types.SetValueMust(types.StringType, nil)
+	for i := range m.Nameservers {
+		had := &m.Nameservers[i]
+		for _, wanted := range planned {
+			if !wanted.Hostname.Equal(had.Hostname) {
+				continue
+			}
+			if !wanted.IPV4.Equal(had.IPV4) {
+				had.IPV4 = unknown
+			}
+			if !wanted.IPV6.Equal(had.IPV6) {
+				had.IPV6 = unknown
+			}
+		}
+	}
 }
 
 func (r *domainResource) cancel(ctx context.Context, m domainResourceModel) error {

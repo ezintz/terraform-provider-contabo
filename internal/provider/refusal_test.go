@@ -765,13 +765,17 @@ func TestNameserverAddressesThatMayHaveChangedAreSentAgain(t *testing.T) {
 	for name, c := range map[string]struct {
 		refuse     func(fake *fakeapi.Server)
 		more       string // changed together with the address
-		doing      string
+		fails      *regexp.Regexp
 		wantedNext string
 	}{
-		"not read back, then taken back":  {unread, "", "change the domain", before},
-		"not read back, then tried again": {unread, "", "change the domain", after},
+		"not read back, then taken back":  {unread, "", refusal("change the domain"), before},
+		"not read back, then tried again": {unread, "", refusal("change the domain"), after},
+		"answered by something else, then taken back": {
+			func(fake *fakeapi.Server) { fake.Misanswer("updateDomain", http.StatusFound) }, "",
+			regexp.MustCompile(`(?s)Could not change the domain.*302 Found`), before,
+		},
 		"followed by a refused cancellation, then taken back": {
-			func(fake *fakeapi.Server) { fake.Refuse("cancelDomain") }, "cancelled = true", "cancel the domain", before,
+			func(fake *fakeapi.Server) { fake.Refuse("cancelDomain") }, "cancelled = true", refusal("cancel the domain"), before,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -785,7 +789,7 @@ func TestNameserverAddressesThatMayHaveChangedAreSentAgain(t *testing.T) {
 				ProtoV6ProviderFactories: testProviders,
 				Steps: []resource.TestStep{
 					{Config: config(before, "")},
-					{PreConfig: func() { c.refuse(fake) }, Config: config(after, c.more), ExpectError: refusal(c.doing)},
+					{PreConfig: func() { c.refuse(fake) }, Config: config(after, c.more), ExpectError: c.fails},
 					{
 						PreConfig: func() { fake.Accept() }, Config: config(c.wantedNext, ""),
 						ConfigPlanChecks: domainAction(it, plancheck.ResourceActionUpdate),
