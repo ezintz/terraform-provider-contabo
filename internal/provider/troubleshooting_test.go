@@ -479,3 +479,79 @@ func TestCancelRun(t *testing.T) {
 		})
 	}
 }
+
+// A remedy restarts or moves a server. Contabo dropping it from its records
+// must not make OpenTofu carry it out once more.
+func TestRemedyThatContaboForgets(t *testing.T) {
+	const name = "contabo_remedy.it"
+	remember := func(id *int64) resource.TestCheckFunc {
+		return func(s *terraform.State) (err error) {
+			*id, err = strconv.ParseInt(s.RootModule().Resources[name].Primary.ID, 10, 64)
+			return err
+		}
+	}
+
+	t.Run("finished", func(t *testing.T) {
+		fake := fakeapi.New(t)
+		var id int64
+		resource.UnitTest(t, resource.TestCase{
+			ProtoV6ProviderFactories: testProviders,
+			Steps: []resource.TestStep{
+				{Config: runConfig(fake, "remedy", 101, ""), Check: remember(&id)},
+				{
+					PreConfig:        func() { fake.RemoveRun(id) },
+					Config:           runConfig(fake, "remedy", 101, ""),
+					ConfigPlanChecks: runAction("remedy", plancheck.ResourceActionNoop),
+					Check: resource.ComposeAggregateTestCheckFunc(
+						resource.TestCheckResourceAttr(name, "status", "successful"),
+						resource.TestCheckResourceAttr(name, "note", "instance_reboot_successful"),
+						called(fake, "startExtRemedy", 1)),
+				},
+				{
+					// It is only not repeated by itself; asking for it still works.
+					Config:           runConfig(fake, "remedy", 101, `triggers = { again = "1" }`),
+					ConfigPlanChecks: runAction("remedy", plancheck.ResourceActionReplace),
+					Check:            called(fake, "startExtRemedy", 2),
+				},
+			},
+		})
+	})
+
+	t.Run("unfinished", func(t *testing.T) {
+		fake := fakeapi.New(t)
+		fake.StallRuns(true)
+		resource.UnitTest(t, resource.TestCase{
+			ProtoV6ProviderFactories: testProviders,
+			Steps: []resource.TestStep{
+				{
+					Config:      runConfig(fake, "remedy", 101, `timeouts { create = "200ms" }`),
+					ExpectError: regexp.MustCompile(`still\s+not\s+done`),
+				},
+				{
+					// Nobody knows how it ended, so it is run again.
+					PreConfig: func() {
+						fake.StallRuns(false)
+						fake.RemoveRun(fake.RemedyIDs()[0])
+					},
+					Config:           runConfig(fake, "remedy", 101, ""),
+					ConfigPlanChecks: runAction("remedy", plancheck.ResourceActionCreate),
+					Check:            resource.TestCheckResourceAttr(name, "status", "successful"),
+				},
+			},
+		})
+	})
+
+	t.Run("never there", func(t *testing.T) {
+		fake := fakeapi.New(t)
+		resource.UnitTest(t, resource.TestCase{
+			ProtoV6ProviderFactories: testProviders,
+			Steps: []resource.TestStep{{
+				Config:      runConfig(fake, "remedy", 101, "") + "\nimport {\n  to = contabo_remedy.it\n  id = \"4242\"\n}",
+				ExpectError: regexp.MustCompile(`(?i)non-existent`),
+			}},
+		})
+		if n := fake.Calls()["startExtRemedy"]; n != 0 {
+			t.Errorf("importing a remedy that does not exist started %d", n)
+		}
+	})
+}

@@ -422,3 +422,44 @@ func TestFirewallDataSourceFailsForAnUnknownFirewall(t *testing.T) {
 		}},
 	})
 }
+
+// Changing the time limits is the one change that is made in place. It must not
+// touch the server, which would be without its firewall for a moment.
+func TestFirewallAssignmentUpdate(t *testing.T) {
+	fake := fakeapi.New(t)
+	id := fake.AddFirewall("web")
+	const name = "contabo_firewall_assignment.web"
+	config := func(timeouts string) string {
+		return against(fake) + fmt.Sprintf(`
+resource "contabo_firewall_assignment" "web" {
+  firewall_id = %q
+  instance_id = 100
+  %s
+}`, id, timeouts)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: config(`timeouts { create = "1m" }`)},
+			{
+				Config:           config("timeouts {\n    create = \"2m\"\n    delete = \"3m\"\n  }"),
+				ConfigPlanChecks: planned(name, plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "timeouts.create", "2m"),
+					resource.TestCheckResourceAttr(name, "timeouts.delete", "3m"),
+					resource.TestCheckResourceAttr(name, "firewall_id", id),
+					resource.TestCheckResourceAttr(name, "instance_id", "100"),
+					resource.TestCheckResourceAttr(name, "status", "ok"),
+					called(fake, "assignInstanceFirewall", 1), called(fake, "unassignInstanceFirewall", 0)),
+			},
+			{
+				Config:           config(""),
+				ConfigPlanChecks: planned(name, plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr(name, "timeouts.create"),
+					resource.TestCheckResourceAttr(name, "status", "ok"),
+					called(fake, "assignInstanceFirewall", 1), called(fake, "unassignInstanceFirewall", 0)),
+			},
+		},
+	})
+}

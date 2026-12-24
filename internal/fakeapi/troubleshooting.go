@@ -158,6 +158,17 @@ func (s *Server) RemoveRun(id int64) {
 	t.remedies = slices.DeleteFunc(t.remedies, func(r *fakeRemedy) bool { return r.RemedyID == id })
 }
 
+// RemedyIDs lists the remedies there are, in the order they were started.
+func (s *Server) RemedyIDs() []int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var ids []int64
+	for _, r := range s.troubleshooting.remedies {
+		ids = append(ids, r.RemedyID)
+	}
+	return ids
+}
+
 // RunStatuses lists the status of every check, then every check collection,
 // then every remedy there is, each in the order they were started.
 func (s *Server) RunStatuses() []string {
