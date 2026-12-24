@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -70,6 +71,10 @@ func (r *userClientSecretResource) Create(ctx context.Context, req resource.Crea
 	}
 	reply, err := r.client.GenerateClientSecretWithResponse(ctx, &contabo.GenerateClientSecretParams{})
 	if err != nil {
+		if mayHaveActed(err) {
+			err = fmt.Errorf("%w\n\nContabo may have replaced the secret all the same, and then the old one no longer works. Look up the "+
+				"present one on the API details page of the customer panel before applying again", err)
+		}
 		apiFailure(&resp.Diagnostics, "replace the client secret", err)
 		return
 	}

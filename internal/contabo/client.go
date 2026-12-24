@@ -234,18 +234,29 @@ func (t *transport) worthRepeating(req *http.Request, status int) bool {
 // be sent again without doing more than it would have done once.
 func repeatable(req *http.Request) bool {
 	switch req.Method {
-	case http.MethodGet, http.MethodHead, http.MethodDelete:
+	case http.MethodGet, http.MethodHead:
 		return true
 	case http.MethodPut:
-		return !reinstallation.MatchString(req.URL.Path)
+		return settingPut.MatchString(req.URL.Path)
+	case http.MethodDelete:
+		return !transferOut.MatchString(req.URL.Path)
 	}
 	return false
 }
 
-// reinstallation is the path of the one PUT that does not just set a value: it
-// starts a new installation of a server. Sent a second time, it would wipe the
-// system the first one has begun to write.
-var reinstallation = regexp.MustCompile(`/v1/compute/instances/[^/]+$`)
+var (
+	// settingPut are the paths of the PUTs that set an object to what the request
+	// says: a PTR record, a role, the rules of a firewall, a domain contact, the
+	// DNSSEC keys of a domain. The method does not promise that at Contabo. A PUT
+	// also installs a server again, which would wipe what the first try has begun
+	// to write, and replaces the client secret, which would invalidate the secret
+	// the first try made. So a PUT that is not listed here is sent once.
+	settingPut = regexp.MustCompile(`/v1/(?:(?:dns/ptrs|roles|firewalls|domains/handles)/[^/]+|domains/[^/]+/dns-sec)$`)
+
+	// transferOut refuses the transfer of a domain. It names the domain but not
+	// the request, so a second try could refuse another one made in between.
+	transferOut = regexp.MustCompile(`/v1/domains/[^/]+/transfer-out$`)
+)
 
 // again copies the request with an unread body, because the first try has
 // consumed the original's.
