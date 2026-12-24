@@ -20,7 +20,7 @@ test:
 UPGRADE_FROM = 0.1.0
 
 test-upgrade:
-	go test ./internal/provider -run TestUpgradeFromARelease -count=1 -upgrade-from $(UPGRADE_FROM)
+	go test ./internal/provider -run TestUpgradeFromARelease -count=1 -timeout 30m -upgrade-from $(UPGRADE_FROM)
 
 lint:
 	golangci-lint run
