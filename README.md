@@ -4,7 +4,9 @@ Manages what [Contabo's API](https://api.contabo.com/) offers from
 [OpenTofu](https://opentofu.org): servers, snapshots, images, firewalls, private
 networks, object storage, DNS, domains, users and roles.
 
-> **Not released yet.** Every one of the 163 operations of Contabo's API is
+> **An early release.** The provider is in the OpenTofu registry as
+> [`ezintz/contabo`](https://search.opentofu.org/provider/ezintz/contabo/latest)
+> since v0.1.0. Every one of the 163 operations of Contabo's API is
 > called by a resource, a data source or an ephemeral resource
 > ([api/coverage.md](api/coverage.md) lists which), and each is tested against a
 > stand-in that checks requests and answers against Contabo's API description.
@@ -96,6 +98,7 @@ Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
 
     make test        # every resource against a stand-in for Contabo, through the installed tofu
     make lint
+    make vuln        # look for known vulnerabilities in the code that is called
     make generate    # rewrite the client from api/contabo-v1.yaml
     make coverage    # rewrite api/coverage.md
     make docs        # rewrite docs/ from the schema and examples/
@@ -129,6 +132,10 @@ provider_installation {
   direct {}
 }
 ```
+
+## Security
+
+[SECURITY.md](SECURITY.md) says how to report a vulnerability in private.
 
 ## Licence
 
