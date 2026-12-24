@@ -57,3 +57,7 @@ release:
 
 changelog:
   use: git
+  abbrev: 7
+  filters:
+    exclude:
+      - "^Merge "

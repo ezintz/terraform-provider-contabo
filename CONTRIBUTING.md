@@ -141,6 +141,7 @@ before any call is made. A list data source is tested with
 
     make test
     make lint
+    make vuln        # after a change to go.mod
     make coverage    # rewrites api/coverage.md and the list of unused operations
 
 Comments say what the code cannot: why something is done, or what Contabo does
