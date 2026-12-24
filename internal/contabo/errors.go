@@ -44,10 +44,16 @@ func (e *APIError) Error() string {
 	return text + " (request id " + e.RequestID + ")"
 }
 
+// Undocumented reports whether the answer is no refusal but not the success the
+// description documents either.
+func (e *APIError) Undocumented() bool {
+	return e.StatusCode < 400 || e.FetchedElsewhere
+}
+
 // LeavesOpen reports whether the answer says neither that the call was carried out
 // nor that it was refused.
 func (e *APIError) LeavesOpen() bool {
-	return e.StatusCode < 400 || e.StatusCode >= 500 || e.FetchedElsewhere
+	return e.Undocumented() || e.StatusCode >= 500
 }
 
 // IsNotFound reports whether Contabo answered that the object does not exist,

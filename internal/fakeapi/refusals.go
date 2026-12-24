@@ -15,7 +15,9 @@ type refusals struct {
 	// astray holds the operations that get an answer the description does not
 	// have, and that status.
 	astray map[string]int
-	count  int
+	// carriedOut marks those of astray that are done all the same.
+	carriedOut map[string]bool
+	count      int
 }
 
 // RefusalMessage is what the stand-in gives as the reason of every refusal a
@@ -52,6 +54,14 @@ func (s *Server) Misanswer(operation string, status int) {
 	s.refusals.astray[operation] = status
 }
 
+// Misreport does what Misanswer does, except that the operation is carried out.
+func (s *Server) Misreport(operation string, status int) {
+	s.Misanswer(operation, status)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refusals.carriedOut[operation] = true
+}
+
 // Refused returns the operations refused so far, also before the last Accept.
 func (s *Server) Refused() []string {
 	s.mu.Lock()
@@ -65,7 +75,7 @@ func (s *Server) Accept() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	refused := s.refusals.count
-	s.refusals = refusals{now: map[string]bool{}, after: map[string][]string{}, astray: map[string]int{}}
+	s.refusals = refusals{now: map[string]bool{}, after: map[string][]string{}, astray: map[string]int{}, carriedOut: map[string]bool{}}
 	return refused
 }
 

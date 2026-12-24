@@ -82,6 +82,14 @@ func mayHaveActed(err error) bool {
 	return err != nil && (!errors.As(err, &refused) || refused.LeavesOpen())
 }
 
+// undocumentedAnswer reports whether a call got an answer that is neither a refusal
+// nor the success Contabo describes. Unlike mayHaveActed it says no to a failed
+// login or a broken connection, so something did answer the call.
+func undocumentedAnswer(err error) bool {
+	var answer *contabo.APIError
+	return errors.As(err, &answer) && answer.Undocumented()
+}
+
 // pollEvery is the pause between two looks at something Contabo is still
 // working on, such as a server being installed. The tests shorten it.
 var pollEvery = 5 * time.Second

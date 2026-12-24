@@ -90,7 +90,7 @@ func (r *dnsRecordsResource) remove(ctx context.Context, zone string, owned map[
 	}
 	reply, err := r.client.BulkDeleteDnsZoneRecordsWithResponse(ctx, zone, &contabo.BulkDeleteDnsZoneRecordsParams{},
 		contabo.BulkDeleteDnsZoneRecordsRequest{RecordIds: ids})
-	if err != nil && !contabo.IsNotFound(err) {
+	if err != nil && !contabo.IsNotFound(err) && !undocumentedAnswer(err) {
 		return err
 	}
 	confirmed := err == nil && reply.JSON200 != nil && len(reply.JSON200.Data) > 0
@@ -122,7 +122,11 @@ func (r *dnsRecordsResource) remove(ctx context.Context, zone string, owned map[
 		delete(owned, key)
 	}
 	if len(stuck) > 0 {
-		return fmt.Errorf("contabo left these records in the zone %s: %s", zone, strings.Join(stuck, ", "))
+		failure := fmt.Errorf("contabo left these records in the zone %s: %s", zone, strings.Join(stuck, ", "))
+		if undocumentedAnswer(err) {
+			failure = fmt.Errorf("%w; %w", failure, err)
+		}
+		return failure
 	}
 	return nil
 }

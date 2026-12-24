@@ -235,6 +235,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	astray, isAstray := s.refusals.astray[route.Operation.OperationID]
 	if isAstray {
+		if s.refusals.carriedOut[route.Operation.OperationID] {
+			s.mux.ServeHTTP(httptest.NewRecorder(), r)
+		}
 		answer.WriteHeader(astray)
 		s.accepted(route.Operation.OperationID)
 	} else if !s.refuse(answer, route.Operation.OperationID) {
