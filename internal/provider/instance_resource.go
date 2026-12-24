@@ -506,7 +506,7 @@ func (r *instanceResource) Create(ctx context.Context, req resource.CreateReques
 	reply, err := r.client.CreateInstanceWithResponse(ctx, &contabo.CreateInstanceParams{}, order)
 	var created contabo.CreateInstanceResponseData
 	if err == nil {
-		created, err = one(reply.JSON201, func(e *contabo.CreateInstanceResponse) []contabo.CreateInstanceResponseData { return e.Data })
+		created, err = made(reply, reply.JSON201, func(e *contabo.CreateInstanceResponse) []contabo.CreateInstanceResponseData { return e.Data })
 	}
 	if err != nil {
 		if mayHaveActed(err) {

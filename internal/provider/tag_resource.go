@@ -95,7 +95,7 @@ func (r *tagResource) Create(ctx context.Context, req resource.CreateRequest, re
 		apiFailure(&resp.Diagnostics, "create the tag", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreateTagResponse) []contabo.CreateTagResponseData { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreateTagResponse) []contabo.CreateTagResponseData { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the tag", err)
 		return

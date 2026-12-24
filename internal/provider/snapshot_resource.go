@@ -115,7 +115,7 @@ func (r *snapshotResource) Create(ctx context.Context, req resource.CreateReques
 		apiFailure(&resp.Diagnostics, "take the snapshot", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreateSnapshotResponse) []contabo.SnapshotResponse { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreateSnapshotResponse) []contabo.SnapshotResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "take the snapshot", err)
 		return

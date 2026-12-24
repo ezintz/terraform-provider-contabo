@@ -80,7 +80,7 @@ func (r *checkResource) Create(ctx context.Context, req resource.CreateRequest, 
 		apiFailure(&resp.Diagnostics, "start the check", err)
 		return
 	}
-	started, err := one(reply.JSON201, func(e *contabo.ExtChecksGetResponse) []contabo.ExtCheckResponse { return e.Data })
+	started, err := made(reply, reply.JSON201, func(e *contabo.ExtChecksGetResponse) []contabo.ExtCheckResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the check", err)
 		return

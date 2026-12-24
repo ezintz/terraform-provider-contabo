@@ -35,7 +35,9 @@ vuln:
 generate:
 	corrected=$$(mktemp -d) && trap 'rm -rf "$$corrected"' EXIT && \
 	go run ./internal/tools/corrected > "$$corrected/contabo-v1.yaml" && \
-	go run $(OAPI_CODEGEN) -config api/oapi-codegen.yaml "$$corrected/contabo-v1.yaml"
+	go run $(OAPI_CODEGEN) -config api/oapi-codegen.yaml "$$corrected/contabo-v1.yaml" && \
+	go run ./internal/tools/answers > "$$corrected/answers.gen.go" && \
+	mv "$$corrected/answers.gen.go" internal/contabo/answers.gen.go
 
 # Rewrites api/coverage.md, the list of which object calls which operation.
 coverage:

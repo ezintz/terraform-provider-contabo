@@ -98,7 +98,7 @@ func (r *objectStorageCredentialRegenerationResource) Create(ctx context.Context
 		apiFailure(&resp.Diagnostics, "replace the secret key", err)
 		return
 	}
-	credential, err := one(reply.JSON200, func(e *contabo.FindCredentialResponse) []contabo.CredentialData { return e.Data })
+	credential, err := made(reply, reply.JSON200, func(e *contabo.FindCredentialResponse) []contabo.CredentialData { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "read the new secret key", err)
 		return

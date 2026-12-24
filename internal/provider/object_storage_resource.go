@@ -2,7 +2,6 @@ package provider
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"regexp"
 	"time"
@@ -240,11 +239,10 @@ func (r *objectStorageResource) Create(ctx context.Context, req resource.CreateR
 	reply, err := r.client.CreateObjectStorageWithResponse(ctx, &contabo.CreateObjectStorageParams{}, body)
 	var created contabo.CreateObjectStorageResponseData
 	if err == nil {
-		created, err = one(reply.JSON201, func(e *contabo.CreateObjectStorageResponse) []contabo.CreateObjectStorageResponseData { return e.Data })
+		created, err = made(reply, reply.JSON201, func(e *contabo.CreateObjectStorageResponse) []contabo.CreateObjectStorageResponseData { return e.Data })
 	}
 	if err != nil {
-		var refused *contabo.APIError
-		if !errors.As(err, &refused) || refused.StatusCode >= 500 {
+		if mayHaveActed(err) {
 			err = fmt.Errorf("%w\n\nContabo may have accepted the order all the same. Look into the customer panel before "+
 				"applying again, and import the storage if it is there", err)
 		}

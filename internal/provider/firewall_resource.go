@@ -220,7 +220,7 @@ func (r *firewallResource) Create(ctx context.Context, req resource.CreateReques
 		apiFailure(&resp.Diagnostics, "create the firewall", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreateFirewallResponse) []contabo.FirewallResponse { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreateFirewallResponse) []contabo.FirewallResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the firewall", err)
 		return

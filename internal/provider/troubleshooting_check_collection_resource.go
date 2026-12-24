@@ -76,7 +76,7 @@ func (r *checkCollectionResource) Create(ctx context.Context, req resource.Creat
 		apiFailure(&resp.Diagnostics, "start the check collection", err)
 		return
 	}
-	started, err := one(reply.JSON201, func(e *contabo.ExtCheckCollectionsGetResponse) []contabo.ExtCheckCollectionResponse { return e.Data })
+	started, err := made(reply, reply.JSON201, func(e *contabo.ExtCheckCollectionsGetResponse) []contabo.ExtCheckCollectionResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the check collection", err)
 		return
