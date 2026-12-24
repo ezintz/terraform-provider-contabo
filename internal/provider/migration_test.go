@@ -225,6 +225,88 @@ func migrate(t *testing.T, w workspace, fake *fakeapi.Server, after string) {
 	}
 }
 
+// TestMigrationDoesNotApplyARejectedPlan saves a plan that erases a server's
+// disk, corrects the configuration and goes on with the commands of the guide.
+func TestMigrationDoesNotApplyARejectedPlan(t *testing.T) {
+	fake := fakeapi.New(t)
+	id := fake.AddInstance("web")
+	w := newWorkspace(t, fake)
+	config := func(image string) string {
+		return readExample(t, "provider/after.tf") + fmt.Sprintf(`
+resource "contabo_instance" "web" {
+  display_name = "web"
+  product_id   = "V153"
+  region       = "EU"
+  image_id     = %q
+  user_data    = "#cloud-config"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = contabo_instance.web
+  id = "%d"
+}
+`, image, id)
+	}
+	before := fake.Instance(id)
+	w.write("main.tf", config("another"))
+	w.run("init")
+	if out := w.follow("## 6. Check the plan"); !strings.Contains(out, "will be installed again and lose its data") {
+		t.Fatalf("the plan with the wrong image does not warn:\n%s", out)
+	}
+
+	w.write("main.tf", config(*before.ImageId))
+	const correction = "### If the plan shows something else"
+	if len(guideCommands(t, correction)) > 0 {
+		w.follow(correction)
+	} else {
+		w.run("plan") // the guide only says "plan again"
+	}
+	w.follow("## 7. Apply it")
+	if n := fake.Calls()["reinstallInstance"]; n != 0 {
+		t.Errorf("the rejected plan was applied: the server was installed again %d times, its image is %q, was %q",
+			n, *fake.Instance(id).ImageId, *before.ImageId)
+	}
+}
+
+// guideCommands returns the shell blocks of one section of the guide, without
+// those of the sections below it.
+func guideCommands(t *testing.T, heading string) []string {
+	t.Helper()
+	guide, err := os.ReadFile("../../templates/guides/migration.md.tmpl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, section, _ := strings.Cut(string(guide), "\n"+heading+"\n")
+	section, _, _ = strings.Cut(section, "\n##")
+	var commands []string
+	for _, block := range shellBlocks.FindAllStringSubmatch(section, -1) {
+		commands = append(commands, block[1])
+	}
+	return commands
+}
+
+var shellBlocks = regexp.MustCompile("(?s)\n```shell\n(.*?)```")
+
+// follow types the commands of one section of the guide as they stand there.
+func (w workspace) follow(heading string) string {
+	w.t.Helper()
+	commands := guideCommands(w.t, heading)
+	if len(commands) == 0 {
+		w.t.Fatalf("the guide shows no commands under %q", heading)
+	}
+	cmd := exec.Command("sh", "-ec", strings.Join(commands, "\n"))
+	cmd.Dir, cmd.Env = w.dir, w.env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		w.t.Fatalf("%s: %v\n%s", heading, err, out)
+	}
+	return string(out)
+}
+
 // onlyRead fails when anything but reads was called between two looks.
 func onlyRead(t *testing.T, before, after map[string]int) {
 	t.Helper()
