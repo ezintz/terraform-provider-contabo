@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 
@@ -25,6 +26,10 @@ type lostAnswers struct {
 	undelivered bool
 	// times is how many calls this happens to; 0 means all.
 	times int32
+	// late holds the answer back for this long.
+	late time.Duration
+	// when limits this to calls for which it is true, unless nil.
+	when func() bool
 }
 
 func (l lostAnswers) before(t *testing.T, fake *fakeapi.Server) {
@@ -36,13 +41,14 @@ func (l lostAnswers) before(t *testing.T, fake *fakeapi.Server) {
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	var seen atomic.Int32
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != l.method || !l.path.MatchString(r.URL.Path) || (seen.Add(1) > l.times && l.times > 0) {
+		if r.Method != l.method || !l.path.MatchString(r.URL.Path) || (l.when != nil && !l.when()) || (seen.Add(1) > l.times && l.times > 0) {
 			proxy.ServeHTTP(w, r)
 			return
 		}
 		if !l.undelivered {
 			proxy.ServeHTTP(httptest.NewRecorder(), r)
 		}
+		time.Sleep(l.late)
 		if l.status == 0 {
 			panic(http.ErrAbortHandler)
 		}

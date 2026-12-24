@@ -19,6 +19,7 @@ type instance struct {
 	contabo.InstanceResponse
 	next     []contabo.InstanceStatus
 	hangs    bool
+	busy     time.Time         // "installing" until then
 	requests map[string]string // last request body by operation id
 	ids      map[string]string // its x-request-id
 }
@@ -29,6 +30,9 @@ type instanceState struct {
 	// nextOrder replaces the statuses the next server ordered passes through.
 	nextOrder []contabo.InstanceStatus
 	traceless bool
+	// installsFor is how long a new installation shows, by the clock and not by
+	// the number of looks.
+	installsFor time.Duration
 }
 
 // endOfTerm is the day every cancelled server of the stand-in ends at.
@@ -129,6 +133,14 @@ func (s *Server) HideReinstallations() {
 	s.instances.traceless = true
 }
 
+// ShowReinstallationsFor is HideReinstallations, except that a server reports the
+// status "installing" for this long after the call.
+func (s *Server) ShowReinstallationsFor(d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.instances.traceless, s.instances.installsFor = true, d
+}
+
 func (s *Server) instanceRoutes() {
 	s.instances.byID = map[int64]*instance{}
 
@@ -153,7 +165,11 @@ func (s *Server) instanceRoutes() {
 		if len(i.next) > 0 {
 			i.Status, i.next = i.next[0], i.next[1:]
 		}
-		writeJSON(w, http.StatusOK, wrapped(r, i.InstanceResponse))
+		shown := i.InstanceResponse
+		if time.Now().Before(i.busy) {
+			shown.Status = contabo.InstanceStatusInstalling
+		}
+		writeJSON(w, http.StatusOK, wrapped(r, shown))
 	})
 
 	changed := func(r *http.Request, i *instance) map[string]any {
@@ -179,7 +195,7 @@ func (s *Server) instanceRoutes() {
 		// takes the first "running" for the end of the installation falls for.
 		i.next = []contabo.InstanceStatus{i.Status, contabo.InstanceStatusInstalling, contabo.InstanceStatusInstalling, contabo.InstanceStatusRunning}
 		if s.instances.traceless {
-			i.Status, i.next = contabo.InstanceStatusRunning, nil
+			i.Status, i.next, i.busy = contabo.InstanceStatusRunning, nil, time.Now().Add(s.instances.installsFor)
 		} else {
 			s.addAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": i.InstanceId, "requestId": r.Header.Get("x-request-id")}, nil)
 		}

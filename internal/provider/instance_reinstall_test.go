@@ -284,3 +284,52 @@ func TestTheRecordOfALostReinstallationHoldsNoUserData(t *testing.T) {
 		t.Errorf("the record depends on the order of the keys: %s, %s", one, other)
 	}
 }
+
+// shortInstallation lets a server install as briefly as was once seen at Contabo,
+// 30 seconds, and leave no other trace: the image stays the same and the audit log
+// says nothing. Everything runs 50 times as fast as in real use.
+func shortInstallation(t *testing.T, fake *fakeapi.Server) time.Duration {
+	const faster = 50
+	before := pollEvery
+	pollEvery = lookEvery / faster
+	t.Cleanup(func() { pollEvery = before })
+	fake.ShowReinstallationsFor(30 * time.Second / faster)
+	return 30 * time.Second / faster
+}
+
+func recordsUserData(t *testing.T, fake *fakeapi.Server) {
+	t.Helper()
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), Check: resource.TestCheckResourceAttr(web, "user_data", "two")},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), PlanOnly: true},
+	)
+}
+
+func TestAShortInstallationIsSeenAfterALostAnswer(t *testing.T) {
+	fake := fakeapi.New(t)
+	shortInstallation(t, fake)
+	firstReinstallLost.before(t, fake)
+	recordsUserData(t, fake)
+}
+
+// A gateway can give up only after the installation is over.
+func TestAShortInstallationIsSeenBeforeTheAnswerIsLost(t *testing.T) {
+	fake := fakeapi.New(t)
+	lost := firstReinstallLost
+	lost.status, lost.late = http.StatusGatewayTimeout, 2*shortInstallation(t, fake)
+	lost.before(t, fake)
+	recordsUserData(t, fake)
+}
+
+// What lost the answer can also spoil the first looks at the server.
+func TestAShortInstallationIsSeenAlthoughTheFirstLooksFail(t *testing.T) {
+	fake := fakeapi.New(t)
+	shortInstallation(t, fake)
+	firstReinstallLost.before(t, fake)
+	// Not a gateway error, which the client would repeat after real seconds.
+	failing := lostAnswers{method: http.MethodGet, path: aServer, status: http.StatusForbidden, times: 2,
+		when: func() bool { return fake.Calls()["reinstallInstance"] > 0 }}
+	failing.before(t, fake)
+	recordsUserData(t, fake)
+}

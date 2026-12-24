@@ -84,7 +84,9 @@ func mayHaveActed(err error) bool {
 
 // pollEvery is the pause between two looks at something Contabo is still
 // working on, such as a server being installed. The tests shorten it.
-var pollEvery = 5 * time.Second
+var pollEvery = lookEvery
+
+const lookEvery = 5 * time.Second
 
 // waitFor asks done again and again until it says yes, fails, or limit has
 // passed. what completes "… is still not done after 10m0s", for example
