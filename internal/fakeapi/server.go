@@ -66,6 +66,7 @@ type Server struct {
 	changes int
 	// userAgent is what the last call named itself.
 	userAgent string
+	refusals  refusals
 
 	// One field per area of the API, each declared in the file of that area
 	// together with its routes.
@@ -128,6 +129,7 @@ func New(t testing.TB) *Server {
 		lastID: 1000,
 		calls:  map[string]int{},
 	}
+	s.Accept()
 	s.tagRoutes()
 	s.secretRoutes()
 	s.auditRoutes()
@@ -218,7 +220,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		s.changes++
 	}
-	s.mux.ServeHTTP(answer, r)
+	if !s.refuse(answer, route.Operation.OperationID) {
+		s.mux.ServeHTTP(answer, r)
+		if answer.Code < 400 {
+			s.accepted(route.Operation.OperationID)
+		}
+	}
 	s.mu.Unlock()
 
 	// Error answers are not checked: the description declares them for a
