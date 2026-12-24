@@ -1,0 +1,322 @@
+package provider
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
+)
+
+const (
+	// lostReinstallsKey is where the private state keeps the reinstallations
+	// whose answer was lost, oldest first. Private state is saved also when an
+	// update fails, and is not part of the schema.
+	lostReinstallsKey = "lost_reinstalls"
+
+	// installAgainEnv names reinstallations, by request id and separated by
+	// commas, that the user has found not to have happened.
+	installAgainEnv = "CONTABO_INSTALL_AGAIN"
+)
+
+// oldImageCounts is how long after a lost call the old image has to be reported
+// before that means the call was not carried out. Contabo does not say how long
+// an accepted installation can wait for its turn, and believing the old image too
+// early would erase a disk.
+var oldImageCounts = time.Hour
+
+// lostReinstall is a call that Contabo may or may not have carried out.
+type lostReinstall struct {
+	RequestID   string    `json:"request_id"`
+	SentAt      time.Time `json:"sent_at"`
+	ImageBefore string    `json:"image_before"`
+	Image       string    `json:"image"`
+	// Values holds a digest of each installation argument, "" for one that asks
+	// for nothing.
+	Values map[string]string `json:"values"`
+	Done   bool              `json:"done,omitempty"`
+}
+
+// digest is salted with the request id, so that equal values of two servers
+// cannot be recognised in the state file.
+func (l lostReinstall) digest(v attr.Value) string {
+	if v.IsNull() || v.IsUnknown() || empty(v) {
+		return ""
+	}
+	text := v.String()
+	if set, ok := v.(types.Set); ok {
+		var elements []string
+		for _, element := range set.Elements() {
+			elements = append(elements, element.String())
+		}
+		slices.Sort(elements)
+		text = strings.Join(elements, ",")
+	}
+	sum := sha256.Sum256([]byte(l.RequestID + "\n" + text))
+	return hex.EncodeToString(sum[:])
+}
+
+func (m *instanceResourceModel) installationArguments() map[string]attr.Value {
+	return map[string]attr.Value{
+		"image_id": m.ImageID, "application_id": m.ApplicationID, "default_user": m.DefaultUser,
+		"ssh_keys": m.SSHKeys, "root_password": m.RootPassword, "user_data": m.UserData,
+	}
+}
+
+// installed records that the server was installed as planned.
+func (m *instanceResourceModel) installed(plan instanceResourceModel) {
+	m.ImageID, m.ApplicationID, m.DefaultUser = plan.ImageID, known(plan.ApplicationID, m.ApplicationID), known(plan.DefaultUser, m.DefaultUser)
+	m.SSHKeys = known(plan.SSHKeys, m.SSHKeys)
+	m.RootPassword, m.UserData = plan.RootPassword, plan.UserData
+}
+
+// satisfies reports whether a server installed by the lost call would have what
+// the configuration asks for. If not, it has to be installed again whatever became
+// of that call. It takes the configuration and not the plan, because the plan
+// fills arguments that were left out with what Contabo reports, which the lost
+// call may have changed. As everywhere, leaving an argument out asks for nothing.
+func (l lostReinstall) satisfies(config instanceResourceModel) bool {
+	for name, value := range config.installationArguments() {
+		if !value.IsNull() && l.digest(value) != l.Values[name] {
+			return false
+		}
+	}
+	return true
+}
+
+// shownBy reports whether the state has everything the lost call was to set.
+func (l lostReinstall) shownBy(state instanceResourceModel) bool {
+	for name, value := range state.installationArguments() {
+		if l.Values[name] != "" && l.digest(value) != l.Values[name] {
+			return false
+		}
+	}
+	return true
+}
+
+type privateReader interface {
+	GetKey(ctx context.Context, key string) ([]byte, diag.Diagnostics)
+}
+
+type privateWriter interface {
+	SetKey(ctx context.Context, key string, value []byte) diag.Diagnostics
+}
+
+func lostReinstalls(ctx context.Context, private privateReader, diags *diag.Diagnostics) []lostReinstall {
+	raw, d := private.GetKey(ctx, lostReinstallsKey)
+	diags.Append(d...)
+	var lost []lostReinstall
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &lost); err != nil {
+			diags.AddError("The record of an earlier installation cannot be read", err.Error())
+		}
+	}
+	return lost
+}
+
+func keepLostReinstalls(ctx context.Context, private privateWriter, lost []lostReinstall, diags *diag.Diagnostics) {
+	var raw []byte // nothing removes the key
+	if len(lost) > 0 {
+		var err error
+		if raw, err = json.Marshal(lost); err != nil {
+			diags.AddError("The record of an earlier installation cannot be saved", err.Error())
+			return
+		}
+	}
+	diags.Append(private.SetKey(ctx, lostReinstallsKey, raw)...)
+}
+
+type verdict int
+
+const (
+	cannotTell verdict = iota
+	carriedOut
+	notCarriedOut
+)
+
+// lookUp asks Contabo what became of a lost call. The reason goes with cannotTell.
+//
+// The log of instances names the request id of the call behind each change, so
+// an entry proves the call. A missing entry proves nothing: the description does
+// not promise one for every change, nor when it appears. The log of instance
+// actions is of no use here, because installing is not one of the actions.
+func (r *instanceResource) lookUp(ctx context.Context, id int64, l lostReinstall) (verdict, contabo.InstanceResponse, string) {
+	server, err := readInstance(ctx, r.client, id)
+	if err != nil {
+		return cannotTell, server, "The server could not be read: " + err.Error()
+	}
+	image := ""
+	if server.ImageId != nil {
+		image = *server.ImageId
+	}
+	changesImage := l.ImageBefore != "" && l.Image != l.ImageBefore
+	if changesImage && image == l.Image {
+		return carriedOut, server, ""
+	}
+	entries, err := contabo.All(func(page, size *int64) ([]contabo.InstancesAuditResponse, contabo.PaginationMeta, error) {
+		reply, err := r.client.RetrieveInstancesAuditsListWithResponse(ctx, &contabo.RetrieveInstancesAuditsListParams{
+			Page: page, Size: size, InstanceId: &id, RequestId: &l.RequestID,
+		})
+		if err != nil {
+			return nil, contabo.PaginationMeta{}, err
+		}
+		if reply.JSON200 == nil {
+			return nil, contabo.PaginationMeta{}, errNoData
+		}
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
+	})
+	if err != nil {
+		return cannotTell, server, "Contabo's audit log could not be read: " + err.Error()
+	}
+	// Compared here as well, in case Contabo ignores a filter.
+	if slices.ContainsFunc(entries, func(e contabo.InstancesAuditResponse) bool {
+		return e.InstanceId == id && strings.EqualFold(e.RequestId, l.RequestID)
+	}) {
+		return carriedOut, server, ""
+	}
+	if !changesImage {
+		return cannotTell, server, "Contabo's audit log has no entry for it, which it may owe to a delay, and the change is not one that shows on the server itself."
+	}
+	if image != l.ImageBefore || (!isRunning(server.Status) && !isStopped(server.Status)) {
+		return cannotTell, server, fmt.Sprintf("Contabo reports the image %q and the status %q, which is neither the state before nor the one after.", image, server.Status)
+	}
+	if after := l.SentAt.Add(oldImageCounts); time.Now().Before(after) {
+		return cannotTell, server, fmt.Sprintf("Contabo still reports the old image, but the installation may be waiting for its turn. "+
+			"If that is still so after %s, OpenTofu takes it as not carried out: then plan again.", after.UTC().Format(time.RFC3339))
+	}
+	return notCarriedOut, server, ""
+}
+
+// decide says what to do about a change that needs an installation: carriedOut
+// means it has happened and is only to be recorded, notCarriedOut that the server
+// is to be installed. It returns the lost calls that are still of interest.
+func (r *instanceResource) decide(ctx context.Context, id int64, lost []lostReinstall, config instanceResourceModel, diags *diag.Diagnostics) (verdict, []lostReinstall) {
+	for len(lost) > 0 {
+		last := len(lost) - 1
+		match := last
+		for match >= 0 && !lost[match].satisfies(config) {
+			match--
+		}
+		if match < 0 {
+			return notCarriedOut, lost
+		}
+		l := lost[match]
+		again := strings.Split(os.Getenv(installAgainEnv), ",")
+		if slices.ContainsFunc(again, func(name string) bool { return strings.EqualFold(strings.TrimSpace(name), l.RequestID) }) {
+			return notCarriedOut, nil
+		}
+		if l.Done && match == last {
+			return carriedOut, lost
+		}
+		found, why := cannotTell, "A later installation with other values was lost too, so either can be the one the server has now."
+		if match == last {
+			found, _, why = r.lookUp(ctx, id, l)
+		}
+		switch found {
+		case carriedOut:
+			lost[match].Done = true
+			return carriedOut, lost
+		case notCarriedOut:
+			lost = lost[:last]
+			continue
+		}
+		diags.AddError(fmt.Sprintf("It is not known whether server %d was installed again", id),
+			fmt.Sprintf("On %s an earlier apply asked Contabo to install server %d again with the same values, and the answer was lost (request id %s). "+
+				"%s\n\nInstalling once more would erase what is on the disk by now, so OpenTofu does not do it. "+
+				"Find out whether the server was installed at that time, on the server or in the customer panel. Then:\n\n"+
+				"- If it was, run `tofu state rm` with its address and `tofu import` with its address and %d. The next apply records the values "+
+				"of the configuration without installing. Check that its plan announces no installation.\n"+
+				"- If it was not, set the environment variable %s=%s for the next plan and apply. That installs the server and erases its disk.",
+				l.SentAt.UTC().Format(time.RFC3339), id, l.RequestID, why, id, installAgainEnv, l.RequestID))
+		return cannotTell, lost
+	}
+	return notCarriedOut, nil
+}
+
+// reinstall installs a server again. It returns the call when its answer was lost
+// and nothing shows that Contabo carried it out. accepted can be true together
+// with an error of the waiting that follows.
+func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, state, plan instanceResourceModel) (accepted bool, lost *lostReinstall, err error) {
+	id := state.ID.ValueInt64()
+	before, err := readInstance(ctx, r.client, id)
+	if err != nil {
+		return false, nil, err
+	}
+	var diags diag.Diagnostics
+	body := contabo.ReinstallInstanceRequest{
+		ImageId:       plan.ImageID.ValueString(),
+		SshKeys:       setOfIDs(ctx, plan.SSHKeys, &diags),
+		RootPassword:  plan.RootPassword.ValueInt64Pointer(),
+		UserData:      given(plan.UserData),
+		DefaultUser:   (*contabo.ReinstallInstanceRequestDefaultUser)(given(plan.DefaultUser)),
+		ApplicationId: given(plan.ApplicationID),
+	}
+	if diags.HasError() {
+		return false, nil, errors.New(diags.Errors()[0].Detail())
+	}
+
+	call := lostReinstall{RequestID: uuid.NewString(), SentAt: time.Now(), Image: body.ImageId, Values: map[string]string{}}
+	if before.ImageId != nil {
+		call.ImageBefore = *before.ImageId
+	}
+	state.installed(plan)
+	for name, value := range state.installationArguments() {
+		call.Values[name] = call.digest(value)
+	}
+
+	_, err = r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{XRequestId: call.RequestID}, body)
+	if err != nil {
+		if !mayHaveActed(err) {
+			return false, nil, err
+		}
+		if !r.seenAtWork(ctx, limit, id, call, before.Status) {
+			return false, &call, fmt.Errorf("%w\n\nThe installation may have started all the same, and Contabo does not show it so far. "+
+				"OpenTofu has noted this and will not install server %d again for the same change unless it finds that the first "+
+				"installation did not happen. Plan again to have it look; if it still cannot tell, it says what to do", err, id)
+		}
+	}
+	return true, nil, r.waitForReinstall(ctx, limit, id, before.Status)
+}
+
+// seenAtWork looks out for the installation right after its answer was lost.
+// Only then does "installing" point to that call; seen later, it could be an
+// installation somebody started in the customer panel.
+func (r *instanceResource) seenAtWork(ctx context.Context, limit time.Duration, id int64, call lostReinstall, before contabo.InstanceStatus) bool {
+	looks, seen := 0, false
+	err := waitFor(ctx, limit, "the search for server "+strconv.FormatInt(id, 10), func(ctx context.Context) (bool, error) {
+		found, server, why := r.lookUp(ctx, id, call)
+		if server.InstanceId == 0 {
+			return false, errors.New(why)
+		}
+		looks++
+		seen = found == carriedOut || (server.Status == contabo.InstanceStatusInstalling && before != contabo.InstanceStatusInstalling)
+		return seen || looks >= looksForReinstall, nil
+	})
+	return err == nil && seen
+}
+
+// waitForLostReinstall waits for an installation that an earlier apply started,
+// in case it is still running, and puts the resulting power state into state.
+func (r *instanceResource) waitForLostReinstall(ctx context.Context, limit time.Duration, id int64, state *instanceResourceModel) error {
+	server, err := readInstance(ctx, r.client, id)
+	if err == nil && server.Status == contabo.InstanceStatusInstalling {
+		server, err = r.waitUntil(ctx, limit, id, fmt.Sprintf("the new installation of server %d", id), false, isRunning)
+	}
+	if err == nil {
+		state.PowerState = powerOf(string(server.Status), state.PowerState)
+	}
+	return err
+}
