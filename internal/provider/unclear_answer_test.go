@@ -48,7 +48,7 @@ func TestAnInconclusiveAnswerIsNotTakenForARefusal(t *testing.T) {
 	for name, steps := range map[string]func(fake *fakeapi.Server, status int) []resource.TestStep{
 		"server ordered": func(fake *fakeapi.Server, status int) []resource.TestStep {
 			fake.Misreport("createInstance", status)
-			return []resource.TestStep{{Config: instanceConfig(fake, ""), ExpectError: says(`may\s+have\s+accepted\s+the\s+order\s+all\s+the\s+same`)}}
+			return []resource.TestStep{{Config: instanceConfig(fake, ""), Check: called(fake, "createInstance", 1)}, {Config: instanceConfig(fake, ""), PlanOnly: true}}
 		},
 		"server installed again": func(fake *fakeapi.Server, status int) []resource.TestStep {
 			return []resource.TestStep{
@@ -273,10 +273,11 @@ func TestEveryChangeCountsWithAnotherSuccessThanTheDocumentedOne(t *testing.T) {
 }
 
 // createdWithoutAnswer are the resources that need nothing from the answer to
-// their creation, because they are read or known by what the configuration says.
+// their creation, because they are read or known by what the configuration says. A
+// server is looked for in the audit log.
 var createdWithoutAnswer = []string{
 	"contabo_account_default", "contabo_dns_zone", "contabo_domain", "contabo_domain_dnssec", "contabo_domain_transfer_out",
-	"contabo_firewall_assignment", "contabo_instance_password_reset", "contabo_instance_rescue", "contabo_instance_restart",
+	"contabo_firewall_assignment", "contabo_instance", "contabo_instance_password_reset", "contabo_instance_rescue", "contabo_instance_restart",
 	"contabo_private_network_assignment", "contabo_ptr_record", "contabo_snapshot_rollback", "contabo_tag_assignment",
 	"contabo_user_email_change_request", "contabo_user_email_verification", "contabo_user_password_reset",
 	"contabo_user_recovery_codes_reset", "contabo_vip_assignment",

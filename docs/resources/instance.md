@@ -8,6 +8,7 @@ description: |-
   Changing image_id, ssh_keys, root_password, user_data, default_user or application_id installs the same server again, which erases its disk. The plan warns about it.
   If the answer to such a call is lost, OpenTofu looks for signs that Contabo carried it out: a status of installing right afterwards, the new image, or an entry in Contabo's audit log. If it finds one, it records the new values and installs nothing more. It sends the call again only if the image was to change and the server still reports the old one an hour later. If it cannot tell, it installs nothing, and the plan fails with an error that says how to go on: import the server again if it was installed, or set the environment variable CONTABO_INSTALL_AGAIN to the request id named there if it was not. A change to yet other values is carried out in any case.
   OpenTofu waits until the server is installed and running. If that takes longer than the time limit or fails, the server is ordered all the same, and OpenTofu marks it to be replaced at the next apply; run tofu untaint on it to keep it.
+  If the answer to the order is lost, OpenTofu looks for the server in Contabo's audit log. If it is not there, OpenTofu orders no other: the plan fails with an error that says how to go on, which is to import the server if it was ordered, or to set the environment variable CONTABO_ORDER_AGAIN to the request id named there if it was not. The same goes for add-ons ordered later, where the apply fails.
   After tofu import, what Contabo does not report (root_password, user_data, license, period and the add-ons) is taken from the configuration at the first apply as already true: nothing is installed or ordered for it.
 ---
 
@@ -22,6 +23,8 @@ Changing `image_id`, `ssh_keys`, `root_password`, `user_data`, `default_user` or
 If the answer to such a call is lost, OpenTofu looks for signs that Contabo carried it out: a status of `installing` right afterwards, the new image, or an entry in Contabo's audit log. If it finds one, it records the new values and installs nothing more. It sends the call again only if the image was to change and the server still reports the old one an hour later. If it cannot tell, it installs nothing, and the plan fails with an error that says how to go on: import the server again if it was installed, or set the environment variable `CONTABO_INSTALL_AGAIN` to the request id named there if it was not. A change to yet other values is carried out in any case.
 
 OpenTofu waits until the server is installed and running. If that takes longer than the time limit or fails, the server is ordered all the same, and OpenTofu marks it to be replaced at the next apply; run `tofu untaint` on it to keep it.
+
+If the answer to the order is lost, OpenTofu looks for the server in Contabo's audit log. If it is not there, OpenTofu orders no other: the plan fails with an error that says how to go on, which is to import the server if it was ordered, or to set the environment variable `CONTABO_ORDER_AGAIN` to the request id named there if it was not. The same goes for add-ons ordered later, where the apply fails.
 
 After `tofu import`, what Contabo does not report (`root_password`, `user_data`, `license`, `period` and the add-ons) is taken from the configuration at the first apply as already true: nothing is installed or ordered for it.
 

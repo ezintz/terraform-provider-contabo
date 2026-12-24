@@ -135,11 +135,11 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 - `GET /v1/compute/instances/{instanceId}/products/available` (retrieveAvailableInstanceProducts): `instance_products_data_source`
 - `POST /v1/compute/instances/{instanceId}/regionChange` (requestRegionChange): `instance_command_resource`
 - `GET /v1/compute/instances/{instanceId}/regionChange/check` (checkSetNewHost): `instance_data_source`
-- `POST /v1/compute/instances/{instanceId}/upgrade` (upgradeInstance): `instance_resource`
+- `POST /v1/compute/instances/{instanceId}/upgrade` (upgradeInstance): `instance_order`
 
 ## Instances Audits
 
-- `GET /v1/compute/instances/audits` (retrieveInstancesAuditsList): `area_audits`, `instance_reinstall`
+- `GET /v1/compute/instances/audits` (retrieveInstancesAuditsList): `area_audits`, `instance_order`, `instance_reinstall`
 
 ## Object Storages
 

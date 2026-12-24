@@ -125,8 +125,23 @@ no more when they run twice. Two others need care:
   - it was not: set `CONTABO_INSTALL_AGAIN` to the request id in the error for the
     next plan and apply (several ids are separated by commas).
 - **Ordering a server** or anything else that costs money is also sent once, but
-  the state cannot note an object whose id is not known. Look into the customer
-  panel before applying again, or a second one may be ordered.
+  only for a server and its add-ons does the provider look what became of it. It reads
+  Contabo's audit log for about a minute and goes on when the log has the order under
+  its request id. If it has not, the apply fails and the state notes the order: that of
+  a server as an entry without an id, whose `error_message` has the request id. Nothing
+  more is ordered until this is settled. Every plan looks again for a server, and the
+  next apply for add-ons, and the error says how to go on:
+  - it was ordered: `tofu state rm` and `tofu import` it;
+  - it was not: set `CONTABO_ORDER_AGAIN` to the request id in the error for the next
+    plan and apply.
+
+  An entry in the log is proof, a missing one is not. That the log names the request id
+  the client sent, and at once, was seen with a tag. Its entries for
+  new servers have the same fields, but no order was watched, and for add-ons not even
+  an entry was seen.
+
+  For an object storage, a private network or a domain, look into the customer panel
+  before applying again, or a second one may be ordered.
 
 ## Develop
 

@@ -169,7 +169,7 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 	for attempt := 1; ; attempt++ {
 		token, err := t.bearer(ctx)
 		if err != nil {
-			return nil, err
+			return nil, &LoginError{err}
 		}
 		try, err := again(req)
 		if err != nil {
