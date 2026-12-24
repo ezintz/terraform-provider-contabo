@@ -30,15 +30,26 @@ With Contabo's provider still in place, run `tofu plan` and settle what it shows
 so that later differences come from the move. Nobody else should apply this
 configuration until the move is done.
 
+Three differences come back after every apply, because Contabo's provider does not
+recognise what Contabo answers. They can stay:
+
+- `contabo_firewall`: a rule with `protocol = "any"` is shown as if `protocol` were
+  new, and a rule with `action = "drop"`, which Contabo itself puts at the end of
+  every firewall, as if it were to be removed.
+- `contabo_object_storage`: `region` changes from `"European Union"` to `"EU"`.
+
 ## 2. Save the state and the configuration
 
 ```shell
 tofu state pull > before-migration.tfstate
 ```
 
-Keep a copy of the `.tf` files as well, for instance as a commit. The state file
-holds passwords in plain text: keep it out of version control and delete it when
-the move is done.
+Keep a copy of the `.tf` files as well, for instance as a commit.
+
+**This file holds passwords in plain text, and so does every plan saved in step 6.**
+`sensitive` only hides them on the screen. Work in a directory that only you can
+read, keep `*.tfstate`, `*.tfstate.*` and `*.tfplan` out of version control and out
+of CI artifacts, and delete the files as shown in [step 8](#8-delete-the-copies).
 
 ## 3. Note the ids
 
@@ -47,7 +58,13 @@ tofu state list
 tofu state show contabo_instance.web
 ```
 
-Every resource shows its `id`. These are the ids to import by:
+Do the second for every address. Every resource shows its `id`. Write down a list
+of what will be imported, one line for each address as it will be called here, with
+its import id. The plan is compared with this list in step 6, so take the ids from
+the state, not from the customer panel or from a name: two objects can have the same
+name.
+
+These are the ids to import by:
 
 | Contabo's provider | Here | Import id |
 | --- | --- | --- |
@@ -93,6 +110,14 @@ being ordered, nor a reinstallation.
 
 ```shell
 tofu plan -out=migration.tfplan
+tofu show -no-color migration.tfplan | grep -B1 'imported from'
+```
+
+The second command prints every address with the id it is imported from:
+
+```text
+  # contabo_secret.root will be updated in-place
+  # (imported from "20001")
 ```
 
 Go on only if all of this holds:
@@ -100,6 +125,11 @@ Go on only if all of this holds:
 - The summary reads `Plan: N to import, 0 to add, M to change, 0 to destroy.`, and
   N is the number of your `import` blocks. Anything "to add" is an object without
   an `import` block or with a wrong address in it.
+- **Every address is imported from the id your list from step 3 has for it**, both
+  halves of an id such as `<firewall id>/<instance id>` included. Nothing else in
+  the plan shows a mix-up of two objects that look alike: with the id of another
+  secret of the same name, the summary is the same, the value is hidden, and the
+  apply overwrites that other secret.
 - No warning says that a server "will be installed again and lose its data". The
   summary does not show this: a reinstallation counts as a change.
 - The only changes are these:
@@ -107,12 +137,25 @@ Go on only if all of this holds:
     appear as new, because Contabo does not report them. The plan warns that they
     "are taken over unchecked". Nothing is installed or ordered for them.
   - `contabo_secret`: `value` appears as new. Contabo is sent the value from your
-    configuration once more, so make sure that it is the current one.
+    configuration once more, so make sure that it is the current one. The plan does
+    not show it when it is not.
   - `contabo_firewall`: a single address gains its length, such as `203.0.113.7` to
-    `203.0.113.7/32`. It means the same.
+    `203.0.113.7/32`. It means the same. No port, protocol or other address may
+    change.
 
-If something else shows, change the configuration to what the server has, not the
-other way round, and plan again.
+### If the plan shows something else
+
+Change the configuration to what the server has, not the other way round. Then
+delete the saved plan and save a new one:
+
+```shell
+rm migration.tfplan
+tofu plan -out=migration.tfplan
+```
+
+Never leave out `-out`: a plain `tofu plan` shows the corrected plan but leaves the
+rejected one in the file, and step 7 would apply that. Then check the new plan from
+the beginning of this step.
 
 ### Going back
 
@@ -128,17 +171,52 @@ tofu plan
 
 ## 7. Apply it
 
+Look once more at what the file holds. It has to be the plan you accepted:
+
+```shell
+tofu show migration.tfplan
+```
+
+Then:
+
 ```shell
 tofu apply migration.tfplan
 tofu plan
 ```
 
-The second plan has to say "No changes". The `import` blocks have done their work
+The last plan has to say "No changes". The `import` blocks have done their work
 and can be removed.
 
-From here on, `license`, `period` and add-ons that can only be ordered with a
-server are no longer taken over unchecked: adding one replaces the server. Have
-them in the configuration before the import or leave them out for good.
+### Adding a license, a term or an add-on later
+
+What such an argument does depends on whether this provider has changed the server
+since the import:
+
+- **Until its first successful change, the server is still taken over unchecked.** A
+  server that was imported without any change in step 7 is in this state, for as
+  long as nothing is changed. If you add `license`, `period` or an add-on such as
+  `backup_add_on = true`, it is only written into the state: **nothing is ordered**,
+  so there are no backups. The plan warns that values "are taken over unchecked".
+- **After that change**, which can be one in step 7, a new name or the case above,
+  the arguments work as the page of `contabo_instance` says:
+  `backup_add_on` and `private_networking_add_on` are ordered, and adding `license`, `period` or another
+  add-on cancels the server and orders a new one.
+
+To order backups for a server that was imported without a change, change its
+`display_name` first, apply that, and only then add `backup_add_on = true`.
+
+## 8. Delete the copies
+
+When the last plan is empty and you no longer want to go back:
+
+```shell
+rm -f before-migration.tfstate migration.tfplan
+rm -f terraform.tfstate.backup terraform.tfstate.*.backup
+```
+
+The second line is for a state in a local file: `tofu state rm` and `tofu state push`
+leave copies of it, with the same passwords. Delete plans saved under other names as
+well.
 
 ## What to change
 
