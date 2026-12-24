@@ -67,6 +67,7 @@ type Server struct {
 	// userAgent is what the last call named itself.
 	userAgent string
 	refusals  refusals
+	refused   map[string]bool
 
 	// One field per area of the API, each declared in the file of that area
 	// together with its routes.
@@ -123,11 +124,12 @@ func New(t testing.TB) *Server {
 		t.Fatalf("Contabo's API description cannot be routed: %v", err)
 	}
 	s := &Server{
-		t:      t,
-		router: router,
-		mux:    http.NewServeMux(),
-		lastID: 1000,
-		calls:  map[string]int{},
+		t:       t,
+		router:  router,
+		mux:     http.NewServeMux(),
+		lastID:  1000,
+		calls:   map[string]int{},
+		refused: map[string]bool{},
 	}
 	s.Accept()
 	s.tagRoutes()
@@ -220,7 +222,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		s.changes++
 	}
-	if !s.refuse(answer, route.Operation.OperationID) {
+	astray, isAstray := s.refusals.astray[route.Operation.OperationID]
+	if isAstray {
+		answer.WriteHeader(astray)
+		s.accepted(route.Operation.OperationID)
+	} else if !s.refuse(answer, route.Operation.OperationID) {
 		s.mux.ServeHTTP(answer, r)
 		if answer.Code < 400 {
 			s.accepted(route.Operation.OperationID)
@@ -230,7 +236,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 
 	// Error answers are not checked: the description declares them for a
 	// handful of operations only.
-	if answer.Code < 400 {
+	if answer.Code < 400 && !isAstray {
 		err := openapi3filter.ValidateResponse(context.Background(), &openapi3filter.ResponseValidationInput{
 			RequestValidationInput: input,
 			Status:                 answer.Code,

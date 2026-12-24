@@ -1,17 +1,21 @@
 package provider
 
 import (
+	"flag"
 	"fmt"
 	"maps"
+	"net/http"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
+	"github.com/ezintz/terraform-provider-contabo/api"
 	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
 )
 
@@ -283,14 +287,6 @@ var refusalCases = map[string]refusalCase{
 	},
 }
 
-func TestEveryResourceHasARefusalCase(t *testing.T) {
-	for _, name := range resourceTypes(t.Context()) {
-		if _, ok := refusalCases[name]; !ok {
-			t.Errorf("%s has no entry in refusalCases, so nothing tests what happens when Contabo refuses one of its calls", name)
-		}
-	}
-}
-
 // refusal matches the error of a refused call: what could not be done, and
 // Contabo's own reason. The words may be wrapped anywhere.
 func refusal(doing string) *regexp.Regexp {
@@ -305,10 +301,28 @@ func refusal(doing string) *regexp.Regexp {
 // go on telling the truth: an object that exists is not forgotten, and one that
 // does not is not recorded.
 func TestRefusedCalls(t *testing.T) {
+	refused := map[string]bool{}
+	start := func(t *testing.T) *fakeapi.Server {
+		t.Helper()
+		fake := fakeapi.New(t)
+		t.Cleanup(func() {
+			for _, operation := range fake.Refused() {
+				refused[operation] = true
+			}
+		})
+		return fake
+	}
+	t.Run("costs", func(t *testing.T) { whatCostsMoneyOrDataIsNotRepeated(t, start) })
+	t.Run("one attribute", func(t *testing.T) { refusedCallsOfOneAttribute(t, start) })
+	for _, name := range resourceTypes(t.Context()) {
+		if _, ok := refusalCases[name]; !ok {
+			t.Errorf("%s has no entry in refusalCases, so nothing tests what happens when Contabo refuses one of its calls", name)
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(refusalCases)) {
 		t.Run(key, func(t *testing.T) {
 			c := refusalCases[key]
-			fake := fakeapi.New(t)
+			fake := start(t)
 			arguments := c.arguments
 			if arguments == nil {
 				arguments = resourceConfigs[key]
@@ -391,6 +405,43 @@ func TestRefusedCalls(t *testing.T) {
 			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
 		})
 	}
+
+	if strings.Contains(flag.Lookup("test.run").Value.String(), "/") || flag.Lookup("test.skip").Value.String() != "" {
+		return // only some of the cases ran
+	}
+	changes := changesOfResources(t)
+	for _, operation := range changes {
+		if !refused[operation] {
+			t.Errorf("a resource calls %s, but no test here lets Contabo refuse it", operation)
+		}
+	}
+	t.Logf("all %d operations with which a resource changes something were refused", len(changes))
+}
+
+// changesOfResources lists the operations other than reads that the code of a
+// resource calls. What only a data source or an ephemeral resource calls is left out:
+// neither has a state that a refusal could make untrue.
+func changesOfResources(t *testing.T) []string {
+	t.Helper()
+	doc, err := openapi3.NewLoader().LoadFromData(api.Description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callers := callersOfClientMethods(t)
+	var changes []string
+	for _, item := range doc.Paths.Map() {
+		for method, operation := range item.Operations() {
+			id := operation.OperationID
+			files := callers[strings.ToUpper(id[:1])+id[1:]]
+			if method != http.MethodGet && slices.ContainsFunc(files, func(file string) bool {
+				return !strings.HasSuffix(file, "_data_source`") && !strings.HasSuffix(file, "_ephemeral`")
+			}) {
+				changes = append(changes, id)
+			}
+		}
+	}
+	slices.Sort(changes)
+	return changes
 }
 
 // An order that went through but cannot be looked at must be in the state, or
@@ -419,9 +470,9 @@ func TestObjectStorageIsRememberedWhenItCannotBeRead(t *testing.T) {
 
 // What costs money or erases data must not be done twice because Contabo
 // refused to show the result the first time.
-func TestARefusedReadDoesNotRepeatWhatCostsMoneyOrData(t *testing.T) {
+func whatCostsMoneyOrDataIsNotRepeated(t *testing.T, start func(*testing.T) *fakeapi.Server) {
 	t.Run("add-on and installation of a server", func(t *testing.T) {
-		fake := fakeapi.New(t)
+		fake := start(t)
 		before := instanceConfig(fake, `image_id = "image-1"`)
 		after := instanceConfig(fake, "image_id = \"image-2\"\nroot_password = 21\nbackup_add_on = true")
 		resource.UnitTest(t, resource.TestCase{
@@ -446,7 +497,7 @@ func TestARefusedReadDoesNotRepeatWhatCostsMoneyOrData(t *testing.T) {
 		})
 	})
 	t.Run("installation after a refused add-on", func(t *testing.T) {
-		fake := fakeapi.New(t)
+		fake := start(t)
 		after := instanceConfig(fake, "image_id = \"image-2\"\nbackup_add_on = true")
 		resource.UnitTest(t, resource.TestCase{
 			ProtoV6ProviderFactories: testProviders,
@@ -468,33 +519,38 @@ func TestARefusedReadDoesNotRepeatWhatCostsMoneyOrData(t *testing.T) {
 			},
 		})
 	})
-	t.Run("space of an object storage", func(t *testing.T) {
-		fake := fakeapi.New(t)
-		var id string
-		resource.UnitTest(t, resource.TestCase{
-			ProtoV6ProviderFactories: testProviders,
-			Steps: []resource.TestStep{
-				{Config: objectStorageConfig(fake, "EU", "0.25", ""), Check: rememberObjectStorage(&id)},
-				{
-					PreConfig:   func() { fake.RefuseAfter("upgradeObjectStorage", "retrieveObjectStorage") },
-					Config:      objectStorageConfig(fake, "EU", "0.5", ""),
-					ExpectError: refusal("see the change to the object storage through"),
-				},
-				{
-					PreConfig: func() { fake.Accept() },
-					Config:    objectStorageConfig(fake, "EU", "0.5", ""),
-					// Asking again is harmless: what is sent is the size to reach
-					// and not the space to add.
-					Check: func(*terraform.State) error {
-						storage, _ := fake.ObjectStorage(id)
+}
+
+// A resize names the size to reach and not the space to add, so it may be sent
+// again when the first answer could not be followed up. It is: the storage still
+// reports its old size at the next plan.
+func TestAResizeIsAskedForAgainUntilTheStorageHasTheSize(t *testing.T) {
+	fake := fakeapi.New(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: objectStorageConfig(fake, "EU", "0.25", "")},
+			{
+				PreConfig:   func() { fake.RefuseAfter("upgradeObjectStorage", "retrieveObjectStorage") },
+				Config:      objectStorageConfig(fake, "EU", "0.5", ""),
+				ExpectError: refusal("see the change to the object storage through"),
+			},
+			{
+				PreConfig: func() { fake.Accept() },
+				Config:    objectStorageConfig(fake, "EU", "0.5", ""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					called(fake, "upgradeObjectStorage", 2), called(fake, "createObjectStorage", 1),
+					resource.TestCheckResourceAttr(testStorage, "total_purchased_space_tb", "0.5"),
+					resource.TestCheckResourceAttr(testStorage, "current_purchased_space_tb", "0.5"),
+					func(s *terraform.State) error {
+						storage, _ := fake.ObjectStorage(s.RootModule().Resources[testStorage].Primary.ID)
 						if storage.TotalPurchasedSpaceTB != 0.5 || storage.Resized == nil || *storage.Resized.TotalPurchasedSpaceTB != 0.5 {
 							return fmt.Errorf("the storage has %g TB after being asked for %+v, want 0.5", storage.TotalPurchasedSpaceTB, storage.Resized)
 						}
 						return nil
-					},
-				},
+					}),
 			},
-		})
+		},
 	})
 }
 
@@ -522,9 +578,9 @@ func TestOrderedDomainIsKeptWhenItCannotBeRead(t *testing.T) {
 }
 
 // Calls that are made only in some situations.
-func TestRefusedCallsOfOneAttribute(t *testing.T) {
+func refusedCallsOfOneAttribute(t *testing.T, start func(*testing.T) *fakeapi.Server) {
 	t.Run("default domain handle", func(t *testing.T) {
-		fake := fakeapi.New(t)
+		fake := start(t)
 		const it = "contabo_domain_handle.owner"
 		plain, byDefault := handleConfig(fake, "person", "Doe", ""), handleConfig(fake, "person", "Doe", "is_default = true")
 		resource.UnitTest(t, resource.TestCase{
@@ -556,7 +612,7 @@ func TestRefusedCallsOfOneAttribute(t *testing.T) {
 		})
 	})
 	t.Run("power of a server", func(t *testing.T) {
-		fake := fakeapi.New(t)
+		fake := start(t)
 		running, stopped := instanceConfig(fake, `power_state = "running"`), instanceConfig(fake, "power_state = \"stopped\"\nstop_method = \"stop\"")
 		resource.UnitTest(t, resource.TestCase{
 			ProtoV6ProviderFactories: testProviders,
@@ -576,7 +632,7 @@ func TestRefusedCallsOfOneAttribute(t *testing.T) {
 		})
 	})
 	t.Run("cancellation of a domain taken back", func(t *testing.T) {
-		fake := fakeapi.New(t)
+		fake := start(t)
 		handle := fake.AddDomainHandle("Jane", "Doe")
 		const it = "contabo_domain.main"
 		kept, cancelled := domainConfig(fake, "example.com", handle, "cancelled = false"), domainConfig(fake, "example.com", handle, "cancelled = true")
@@ -594,7 +650,7 @@ func TestRefusedCallsOfOneAttribute(t *testing.T) {
 		})
 	})
 	t.Run("transfer of a domain confirmed", func(t *testing.T) {
-		fake := fakeapi.New(t)
+		fake := start(t)
 		fake.AddDomain("example.com", "CA1O1")
 		fake.AddPendingTransferOut("example.com")
 		config := against(fake) + "resource \"contabo_domain_transfer_out\" \"it\" {\n  domain = \"example.com\"\n  action = \"confirm\"\n}"
@@ -610,7 +666,7 @@ func TestRefusedCallsOfOneAttribute(t *testing.T) {
 		for object, operation := range map[string]string{
 			"check": "cancelExtCheck", "check_collection": "cancelExtCheckCollection", "remedy": "cancelExtRemedy",
 		} {
-			fake := fakeapi.New(t)
+			fake := start(t)
 			template := fake.AddCheckCollectionTemplate("all")
 			fake.StallRuns(true)
 			resource.UnitTest(t, resource.TestCase{
@@ -630,4 +686,114 @@ func TestRefusedCallsOfOneAttribute(t *testing.T) {
 			})
 		}
 	})
+}
+
+// Nothing but the answer to the change tells whether Contabo has the new value of
+// a secret, because a refresh does not compare it. So only the answer the
+// description promises may count.
+func TestASecretIsNotRecordedAfterAnUnexpectedAnswer(t *testing.T) {
+	fake := fakeapi.New(t)
+	config := func(value string) string {
+		return against(fake) + asResource("contabo_secret", fmt.Sprintf("\n  name  = \"root\"\n  type  = \"password\"\n  value = %q", value))
+	}
+	const it = "contabo_secret.it"
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: config("First-passw0rd")},
+			{
+				PreConfig: func() {
+					fake.Misanswer("updateSecret", http.StatusFound)
+					fake.RefuseAfter("updateSecret", "retrieveSecret")
+				},
+				Config:      config("Second-passw0rd"),
+				ExpectError: regexp.MustCompile(`Error: Could not change the secret`),
+			},
+			{
+				PreConfig:        func() { fake.Accept() },
+				Config:           config("Second-passw0rd"),
+				ConfigPlanChecks: planned(it, plancheck.ResourceActionUpdate),
+				Check:            secretHeld(fake, it, "Second-passw0rd"),
+			},
+		},
+	})
+}
+
+// The version says when a new write-only value is to be sent, but it may have been
+// set beside a stored value already.
+func TestASecretThatBecomesWriteOnlyIsSent(t *testing.T) {
+	const it = "contabo_secret.it"
+	for name, refuseRead := range map[string]bool{"read back": false, "not read back": true} {
+		t.Run(name, func(t *testing.T) {
+			fake := fakeapi.New(t)
+			config := func(value string) string {
+				return against(fake) + asResource("contabo_secret", "\n  name = \"root\"\n  type = \"password\"\n  value_wo_version = 1\n  "+value)
+			}
+			after := resource.TestStep{Config: config(`value_wo = "Second-passw0rd"`), Check: secretHeld(fake, it, "Second-passw0rd")}
+			steps := []resource.TestStep{{Config: config(`value = "First-passw0rd"`)}}
+			if refuseRead {
+				steps = append(steps, resource.TestStep{
+					PreConfig: func() { fake.RefuseAfter("updateSecret", "retrieveSecret") },
+					Config:    after.Config, ExpectError: refusal("read the secret after changing it"),
+				})
+				after.PreConfig = func() { fake.Accept() }
+				after.ConfigPlanChecks = planned(it, plancheck.ResourceActionNoop)
+			}
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: append(steps, after)})
+		})
+	}
+}
+
+func secretHeld(fake *fakeapi.Server, address, want string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		id, err := idOf(s, address)
+		if err != nil {
+			return err
+		}
+		if got := fake.SecretValue(id); got != want {
+			return fmt.Errorf("Contabo holds %q, want %q", got, want)
+		}
+		return nil
+	}
+}
+
+// Contabo reports the names of a domain's name servers but not their addresses, so
+// no refresh shows which ones it has.
+func TestNameserverAddressesThatMayHaveChangedAreSentAgain(t *testing.T) {
+	const it, before, after = "contabo_domain.main", "192.0.2.1", "192.0.2.2"
+	unread := func(fake *fakeapi.Server) { fake.RefuseAfter("updateDomain", "retrieveDomain") }
+	for name, c := range map[string]struct {
+		refuse     func(fake *fakeapi.Server)
+		more       string // changed together with the address
+		doing      string
+		wantedNext string
+	}{
+		"not read back, then taken back":  {unread, "", "change the domain", before},
+		"not read back, then tried again": {unread, "", "change the domain", after},
+		"followed by a refused cancellation, then taken back": {
+			func(fake *fakeapi.Server) { fake.Refuse("cancelDomain") }, "cancelled = true", "cancel the domain", before,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fake := fakeapi.New(t)
+			handle := fake.AddDomainHandle("Jane", "Doe")
+			config := func(address, more string) string {
+				return domainConfig(fake, "example.com", handle, fmt.Sprintf(`%s
+  nameservers = [{ hostname = "ns1.example.com", ip_v4 = [%q] }, { hostname = "ns2.contabo.net" }]`, more, address))
+			}
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testProviders,
+				Steps: []resource.TestStep{
+					{Config: config(before, "")},
+					{PreConfig: func() { c.refuse(fake) }, Config: config(after, c.more), ExpectError: refusal(c.doing)},
+					{
+						PreConfig: func() { fake.Accept() }, Config: config(c.wantedNext, ""),
+						ConfigPlanChecks: domainAction(it, plancheck.ResourceActionUpdate),
+						Check:            called(fake, "updateDomain", 2),
+					},
+					{Config: config(c.wantedNext, ""), PlanOnly: true},
+				},
+			})
+		})
+	}
 }
