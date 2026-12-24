@@ -195,6 +195,11 @@ func (r *secretResource) Update(ctx context.Context, req resource.UpdateRequest,
 		apiFailure(&resp.Diagnostics, "change the secret", err)
 		return
 	}
+	// Saved before the secret is read back. A later refresh does not compare the
+	// value, so if the read fails, nothing else would tell OpenTofu that Contabo
+	// has the new one, and going back to the old value would do nothing.
+	state.Name, state.Value, state.ValueWOVersion = plan.Name, plan.Value, plan.ValueWOVersion
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 
 	current, err := readSecret(ctx, r.client, id)
 	if err != nil {
