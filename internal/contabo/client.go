@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
@@ -33,6 +34,13 @@ const (
 	defaultAttempts = 5
 	firstDelay      = time.Second
 	longestDelay    = 30 * time.Second
+
+	// longestRetryAfter is how long Contabo may ask the client to wait before
+	// a try. OpenTofu shows nothing while a call waits, and a call can be told
+	// to wait before each of its four repeats: five minutes make that twenty
+	// at worst, while an hour would look like a run that hangs. Coming back
+	// earlier than asked is no alternative, because it would be refused again.
+	longestRetryAfter = 5 * time.Minute
 )
 
 // Credentials are the four values from the API details page of Contabo's
@@ -82,6 +90,7 @@ func New(o Options) (*ClientWithResponses, error) {
 	}
 	t := &transport{
 		creds:       o.Credentials,
+		loggingIn:   make(chan struct{}, 1),
 		tokenURL:    o.TokenURL,
 		userAgent:   o.UserAgent,
 		http:        o.HTTPClient,
@@ -120,9 +129,17 @@ type transport struct {
 	// it ("Request has no traceId header").
 	traceID string
 
-	// mu is held for the whole login, so that calls running side by side wait
-	// for one login instead of each starting their own.
-	mu      sync.Mutex
+	// loggingIn holds an element during a login, so that calls running side by
+	// side wait for one login instead of each starting their own. It is a
+	// channel because a login can be told to wait for minutes, and a call must
+	// be able to give up on it when its own deadline passes; a mutex cannot be
+	// given up on.
+	loggingIn chan struct{}
+	// noLoginBefore is when the login server's last Retry-After ends. It outlives
+	// the call that was told so, and belongs to whoever holds loggingIn.
+	noLoginBefore time.Time
+
+	mu      sync.Mutex // guards the two below
 	token   string
 	expires time.Time
 }
@@ -184,7 +201,10 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 			if !t.worthRepeating(req.Method, resp.StatusCode) || attempt >= t.maxAttempts {
 				return nil, apiErr
 			}
-			delay = retryAfter(resp.Header, backoff(attempt))
+			delay, err = retryAfter(resp.Header, backoff(attempt))
+			if err != nil {
+				return nil, fmt.Errorf("%w; %w", apiErr, err)
+			}
 		}
 		if err := t.wait(ctx, delay); err != nil {
 			return nil, err
@@ -242,12 +262,45 @@ func backoff(attempt int) time.Duration {
 	return d - time.Duration(rand.Int64N(int64(d)/4+1))
 }
 
-func retryAfter(h http.Header, fallback time.Duration) time.Duration {
-	seconds, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
-	if err != nil || seconds < 0 {
-		return fallback
+// retryAfter is the pause Contabo asks for, or fallback when it asks for none.
+// It fails when Contabo asks for more than longestRetryAfter.
+func retryAfter(h http.Header, fallback time.Duration) (time.Duration, error) {
+	pause, asked := askedPause(h)
+	if !asked {
+		return fallback, nil
 	}
-	return min(time.Duration(seconds)*time.Second, longestDelay)
+	if pause > longestRetryAfter {
+		return 0, tooLongAWait(pause)
+	}
+	return pause, nil
+}
+
+// askedPause reads Retry-After, and reports false when it says nothing useful.
+func askedPause(h http.Header) (time.Duration, bool) {
+	value := strings.TrimSpace(h.Get("Retry-After"))
+	if value != "" && strings.Trim(value, "0123456789") == "" {
+		// The only possible error is a number too large for 64 bits, for which
+		// ParseInt returns the largest. A duration holds less than that.
+		seconds, _ := strconv.ParseInt(value, 10, 64)
+		return time.Duration(min(seconds, int64(math.MaxInt64/time.Second))) * time.Second, true
+	}
+	at, err := http.ParseTime(value)
+	if err != nil {
+		return 0, false
+	}
+	// Counted from the time in the same answer, so that a clock that is wrong on
+	// this machine does not change the pause.
+	now, err := http.ParseTime(h.Get("Date"))
+	if err != nil {
+		now = time.Now()
+	}
+	pause := at.Sub(now)
+	return pause, pause > 0
+}
+
+func tooLongAWait(asked time.Duration) error {
+	return fmt.Errorf("the server asks to wait %s before the next try, longer than the %s this provider waits. Try again later",
+		asked.Round(time.Second), longestRetryAfter)
 }
 
 func sleep(ctx context.Context, d time.Duration) error {
@@ -267,18 +320,50 @@ func discard(resp *http.Response) {
 }
 
 func (t *transport) bearer(ctx context.Context) (string, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.token != "" && time.Now().Before(t.expires) {
-		return t.token, nil
+	select {
+	case t.loggingIn <- struct{}{}:
+		defer func() { <-t.loggingIn }()
+	case <-ctx.Done():
+		return "", ctx.Err()
 	}
-	token, lifetime, err := t.login(ctx)
+	if token := t.current(); token != "" {
+		return token, nil
+	}
+	if err := t.leaveLoginAlone(ctx); err != nil {
+		return "", err
+	}
+	token, expires, err := t.login(ctx)
 	if err != nil {
 		return "", err
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.token = token
-	t.expires = time.Now().Add(lifetime - tokenMargin)
+	t.expires = expires.Add(-tokenMargin)
 	return token, nil
+}
+
+// leaveLoginAlone waits out what the login server asked of an earlier call.
+func (t *transport) leaveLoginAlone(ctx context.Context) error {
+	pause := time.Until(t.noLoginBefore)
+	if pause <= 0 {
+		return nil
+	}
+	if pause > longestRetryAfter {
+		return fmt.Errorf("contabo: login: %w", tooLongAWait(pause))
+	}
+	return t.wait(ctx, pause)
+}
+
+// current is the token in use, or "" when there is none or it is about to
+// expire.
+func (t *transport) current() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if time.Now().Before(t.expires) {
+		return t.token
+	}
+	return ""
 }
 
 // forget drops the token unless another call has already replaced it.
@@ -291,8 +376,9 @@ func (t *transport) forget(token string) {
 }
 
 // login trades the credentials for a token. Contabo's login server accepts the
-// OAuth2 password grant only; it issues no long-lived API key.
-func (t *transport) login(ctx context.Context) (string, time.Duration, error) {
+// OAuth2 password grant only; it issues no long-lived API key. The time returned
+// is when the token expires.
+func (t *transport) login(ctx context.Context) (string, time.Time, error) {
 	form := url.Values{
 		"grant_type":    {"password"},
 		"client_id":     {t.creds.ClientID},
@@ -304,19 +390,22 @@ func (t *transport) login(ctx context.Context) (string, time.Duration, error) {
 	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.tokenURL, strings.NewReader(form))
 		if err != nil {
-			return "", 0, err
+			return "", time.Time{}, err
 		}
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		if t.userAgent != "" {
 			req.Header.Set("User-Agent", t.userAgent)
 		}
 
+		// The token's lifetime counts from here, because Contabo issues it at
+		// some unknown moment before the answer has arrived.
+		started := time.Now()
 		resp, err := t.http.Do(req)
 		var failure error
 		delay := backoff(attempt)
 		if err != nil {
 			if ctx.Err() != nil {
-				return "", 0, err
+				return "", time.Time{}, err
 			}
 			// *url.Error repeats the address but never the form, so the
 			// credentials cannot leak through it.
@@ -326,28 +415,46 @@ func (t *transport) login(ctx context.Context) (string, time.Duration, error) {
 			_ = resp.Body.Close()
 			var answer struct {
 				AccessToken      string `json:"access_token"`
-				ExpiresIn        int64  `json:"expires_in"`
+				ExpiresIn        *int64 `json:"expires_in"`
 				Error            string `json:"error"`
 				ErrorDescription string `json:"error_description"`
 			}
 			_ = json.Unmarshal(body, &answer)
+			// What the status and the headers say counts even when the body broke
+			// off, so the body is looked at last.
 			switch {
-			case readErr != nil:
-				failure = fmt.Errorf("contabo: login: %w", readErr)
-			case resp.StatusCode == http.StatusOK && answer.AccessToken != "":
-				return answer.AccessToken, time.Duration(answer.ExpiresIn) * time.Second, nil
 			case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 				failure = fmt.Errorf("contabo: login: the login server answered %s", resp.Status)
-				delay = retryAfter(resp.Header, delay)
+				if pause, asked := askedPause(resp.Header); asked {
+					t.noLoginBefore = time.Now().Add(pause)
+				}
+				delay, err = retryAfter(resp.Header, delay)
+				if err != nil {
+					return "", time.Time{}, fmt.Errorf("%w; %w", failure, err)
+				}
+			case resp.StatusCode == http.StatusOK && readErr != nil:
+				failure = fmt.Errorf("contabo: login: %w", readErr)
+			case resp.StatusCode == http.StatusOK && answer.AccessToken != "":
+				if answer.ExpiresIn == nil {
+					// OAuth2 lets a server leave the lifetime out. Such a token
+					// is good for the call at hand and not kept.
+					return answer.AccessToken, started, nil
+				}
+				// Capped because a very large number would overflow a duration.
+				expires := started.Add(time.Duration(min(*answer.ExpiresIn, 24*60*60)) * time.Second)
+				if time.Now().Before(expires) {
+					return answer.AccessToken, expires, nil
+				}
+				failure = errors.New("contabo: login: the token had already expired when it arrived")
 			default:
-				return "", 0, loginRefused(resp.Status, answer.Error, answer.ErrorDescription)
+				return "", time.Time{}, loginRefused(resp.Status, answer.Error, answer.ErrorDescription)
 			}
 		}
 		if attempt >= t.maxAttempts {
-			return "", 0, failure
+			return "", time.Time{}, failure
 		}
 		if err := t.wait(ctx, delay); err != nil {
-			return "", 0, err
+			return "", time.Time{}, err
 		}
 	}
 }
