@@ -145,3 +145,44 @@ data "contabo_vip" "free" { ip = "203.0.113.10" }`,
 		},
 	})
 }
+
+// Changing the time limits is the one change that is made in place. The address
+// must stay on its server meanwhile.
+func TestVipAssignmentUpdate(t *testing.T) {
+	fake := fakeapi.New(t)
+	const ip = "203.0.113.10"
+	const name = "contabo_vip_assignment.web"
+	fake.AddVIP(ip)
+	config := func(timeouts string) string {
+		return against(fake) + fmt.Sprintf(`
+resource "contabo_vip_assignment" "web" {
+  ip          = %q
+  resource_id = 100
+  %s
+}`, ip, timeouts)
+	}
+	same := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr(name, "ip", ip),
+		resource.TestCheckResourceAttr(name, "resource_type", "instances"),
+		resource.TestCheckResourceAttr(name, "resource_id", "100"),
+		called(fake, "assignIp", 1), called(fake, "unassignIp", 0))
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: config(`timeouts { create = "1m" }`), Check: same},
+			{
+				Config:           config("timeouts {\n    create = \"2m\"\n    delete = \"3m\"\n  }"),
+				ConfigPlanChecks: planned(name, plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(same,
+					resource.TestCheckResourceAttr(name, "timeouts.create", "2m"),
+					resource.TestCheckResourceAttr(name, "timeouts.delete", "3m")),
+			},
+			{
+				Config:           config(""),
+				ConfigPlanChecks: planned(name, plancheck.ResourceActionUpdate),
+				Check:            resource.ComposeAggregateTestCheckFunc(same, resource.TestCheckNoResourceAttr(name, "timeouts.create")),
+			},
+		},
+	})
+}

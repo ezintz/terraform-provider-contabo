@@ -208,3 +208,44 @@ resource "contabo_private_network_assignment" "db" {
 		Steps: []resource.TestStep{{Config: config}},
 	})
 }
+
+// Changing the time limits is the one change that is made in place. Taking the
+// server out and adding it again could require a reinstallation.
+func TestPrivateNetworkAssignmentUpdate(t *testing.T) {
+	fake := fakeapi.New(t)
+	id := fake.AddPrivateNetwork("backend", "EU")
+	const name = "contabo_private_network_assignment.db"
+	config := func(timeouts string) string {
+		return against(fake) + fmt.Sprintf(`
+resource "contabo_private_network_assignment" "db" {
+  private_network_id = %d
+  instance_id        = 100
+  %s
+}`, id, timeouts)
+	}
+	same := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr(name, "private_network_id", strconv.FormatInt(id, 10)),
+		resource.TestCheckResourceAttr(name, "instance_id", "100"),
+		resource.TestCheckResourceAttr(name, "status", "reinstall"),
+		resource.TestCheckResourceAttr(name, "private_ips.0", "10.0.0.2"),
+		called(fake, "assignInstancePrivateNetwork", 1), called(fake, "unassignInstancePrivateNetwork", 0))
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: config(`timeouts { create = "1m" }`), Check: same},
+			{
+				Config:           config("timeouts {\n    create = \"2m\"\n    delete = \"3m\"\n  }"),
+				ConfigPlanChecks: planned(name, plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(same,
+					resource.TestCheckResourceAttr(name, "timeouts.create", "2m"),
+					resource.TestCheckResourceAttr(name, "timeouts.delete", "3m")),
+			},
+			{
+				Config:           config(""),
+				ConfigPlanChecks: planned(name, plancheck.ResourceActionUpdate),
+				Check:            resource.ComposeAggregateTestCheckFunc(same, resource.TestCheckNoResourceAttr(name, "timeouts.create")),
+			},
+		},
+	})
+}

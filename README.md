@@ -26,7 +26,9 @@ name of the plugin file because OpenTofu and its registry look for
 
 It is not made or endorsed by Contabo. Contabo publishes
 [a provider of its own](https://github.com/contabo/terraform-provider-contabo),
-which covers fewer of its API's objects.
+which covers fewer of its API's objects. The configuration and state of one do not
+work with the other; [the migration guide](docs/guides/migration.md) shows how to
+move over without ordering or cancelling anything.
 
 ## Use
 
@@ -92,9 +94,21 @@ a domain: destroying such a resource cancels it to the end of its term. A
 change that replaces one of them (the plan says "must be replaced") therefore
 cancels the old one and orders a new one.
 
+### When Contabo asks to wait
+
+A call Contabo refuses because there were too many is repeated, up to four
+times. The provider waits before each repeat as long as Contabo asks for in the
+answer's `Retry-After`, given in seconds or as a date, up to 5 minutes. OpenTofu
+shows nothing while a call waits, so a long wait looks like a run that hangs.
+When Contabo asks for more than 5 minutes, the provider therefore stops at once
+and the error says how long Contabo wants to be left alone; an earlier try would
+only be refused again. The same goes for the login, and there for all calls at
+once: none of them logs in again before the time Contabo asked for is over.
+Ctrl-C ends a wait early.
+
 ## Develop
 
-Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
+Needs Go, OpenTofu and jq, nothing else: no Contabo account, and nothing is ordered.
 
     make test          # every resource against a stand-in for Contabo, through the installed tofu
     make test-upgrade  # state and configurations of the released version keep working; downloads it
@@ -113,9 +127,15 @@ How the pieces fit:
   the client and the tests use the description with those corrections applied.
 - `internal/contabo` is the client. `api.gen.go` is generated from the
   description; `client.go` adds what the description cannot say: the login, a
-  request id per call, and which failed calls are safe to repeat (a refused
-  `POST` is only repeated on "too many requests", because repeating it after a
-  gateway error could order a second server).
+  request id per call, and which failed calls are safe to repeat. Of the
+  calls to the API, a refused `POST` is only repeated on "too many requests",
+  because repeating it after a gateway error could order a second server. The same
+  holds for every `PUT` not named in the list in that file, such as the ones that
+  install a server again or replace the client secret, and for refusing the transfer
+  of a domain. After an internal error, 500, only a `GET` is repeated. The login goes
+  to another server and has a rule of its own: though a `POST`, it is repeated after
+  "too many requests", every 5xx answer and a broken connection, because it changes
+  nothing.
 - `internal/provider` holds one file per resource or data source.
 - `internal/fakeapi` is the stand-in for Contabo the tests run against. It checks
   every request and every one of its own answers against the description.

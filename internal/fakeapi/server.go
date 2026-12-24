@@ -9,6 +9,7 @@ package fakeapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -37,10 +38,16 @@ const (
 	APIUser      = "fake@example.com"
 	APIPassword  = "fake-api-password"
 
-	token      = "fake-token"
 	tenantID   = "DE"
 	customerID = "54321"
 )
+
+// token has the form of the ones Contabo issues, a JSON web token. This provider
+// does not look into it, but Contabo's own does.
+var token = func() string {
+	part := func(json string) string { return base64.RawURLEncoding.EncodeToString([]byte(json)) }
+	return part(`{"alg":"HS256","typ":"JWT"}`) + "." + part(`{"sub":"`+OwnUserID+`"}`) + "." + part("signature")
+}()
 
 // now is the moment every object of the stand-in was created and changed at.
 // A fixed time keeps what the tests compare stable.
@@ -265,7 +272,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_grant", "error_description": "Invalid user credentials"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"access_token": token, "expires_in": 300, "token_type": "Bearer"})
+	writeJSON(w, http.StatusOK, map[string]any{"access_token": token, "refresh_token": token, "expires_in": 300, "token_type": "Bearer"})
 }
 
 func (s *Server) newID() int64 {

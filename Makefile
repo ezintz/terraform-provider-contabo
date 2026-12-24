@@ -57,3 +57,11 @@ update-api:
 # directory in a dev_overrides block of ~/.tofurc (see README.md).
 install:
 	go install .
+
+# Carries out docs/guides/migration.md, beginning with Contabo's own provider,
+# which is downloaded. `make test` does the same without that beginning.
+MIGRATE_FROM = 0.1.44
+
+.PHONY: test-migration
+test-migration:
+	go test ./internal/provider -run TestMigrationFromContabosProvider -count=1 -migrate-from $(MIGRATE_FROM)

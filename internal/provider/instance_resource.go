@@ -463,8 +463,7 @@ func (r *instanceResource) Create(ctx context.Context, req resource.CreateReques
 		created, err = one(reply.JSON201, func(e *contabo.CreateInstanceResponse) []contabo.CreateInstanceResponseData { return e.Data })
 	}
 	if err != nil {
-		var refused *contabo.APIError
-		if !errors.As(err, &refused) || refused.StatusCode >= 500 {
+		if mayHaveActed(err) {
 			err = fmt.Errorf("%w\n\nContabo may have accepted the order all the same. Look into the customer panel before applying again, "+
 				"or a second server may be ordered", err)
 		}
@@ -641,6 +640,10 @@ func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, i
 		return false, errors.New(diags.Errors()[0].Detail())
 	}
 	if _, err := r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{}, body); err != nil {
+		if mayHaveActed(err) {
+			err = fmt.Errorf("%w\n\nThe installation may have started all the same. Check server %d in the customer panel before applying again: "+
+				"the next apply installs it once more and erases what is on it by then", err, id)
+		}
 		return false, err
 	}
 	return true, r.waitForReinstall(ctx, limit, id, before.Status)

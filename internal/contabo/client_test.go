@@ -9,11 +9,16 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/ezintz/terraform-provider-contabo/api"
 )
 
 // contaboDouble stands in for both of Contabo's servers: the login server
@@ -240,8 +245,157 @@ func TestRepeatsAReadOnGatewayErrorsUntilTheLimit(t *testing.T) {
 	}
 }
 
+func TestRepeatsOnlyReadsAfterAnInternalError(t *testing.T) {
+	ctx := context.Background()
+	for method, call := range map[string]func(c *ClientWithResponses) error{
+		http.MethodGet: func(c *ClientWithResponses) error {
+			_, err := c.RetrieveTagWithResponse(ctx, 7, &RetrieveTagParams{})
+			return err
+		},
+		http.MethodPost: func(c *ClientWithResponses) error {
+			_, err := c.CreateTagWithResponse(ctx, &CreateTagParams{}, CreateTagRequest{Name: "web", Color: "#0A78C3"})
+			return err
+		},
+		http.MethodPatch: func(c *ClientWithResponses) error {
+			_, err := c.UpdateTagWithResponse(ctx, 7, &UpdateTagParams{}, UpdateTagRequest{})
+			return err
+		},
+		http.MethodPut: func(c *ClientWithResponses) error {
+			_, err := c.ReinstallInstanceWithResponse(ctx, 7, &ReinstallInstanceParams{}, ReinstallInstanceRequest{})
+			return err
+		},
+		http.MethodDelete: func(c *ClientWithResponses) error {
+			_, err := c.DeleteTagWithResponse(ctx, 7, &DeleteTagParams{})
+			return err
+		},
+	} {
+		t.Run(method, func(t *testing.T) {
+			d := newDouble(t, failThen(2, http.StatusInternalServerError, nil))
+			var waits []time.Duration
+			err := call(d.client(t, &waits))
+			for _, sent := range d.calls {
+				if sent.method != method {
+					t.Fatalf("sent %s, want %s", sent.method, method)
+				}
+			}
+			if method == http.MethodGet {
+				if err != nil || len(d.calls) != 3 || len(waits) != 2 {
+					t.Errorf("%d tries, waits %v, err %v; want the third try to succeed after two waits", len(d.calls), waits, err)
+				}
+				return
+			}
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusInternalServerError || len(d.calls) != 1 {
+				t.Errorf("%d tries, err %v; want one try and the 500", len(d.calls), err)
+			}
+		})
+	}
+}
+
+// These do more when they run twice, whatever their method promises.
+func TestSendsACommandOnlyOnce(t *testing.T) {
+	ctx := context.Background()
+	for name, command := range map[string]func(c *ClientWithResponses) error{
+		"reinstallation": func(c *ClientWithResponses) error {
+			_, err := c.ReinstallInstanceWithResponse(ctx, 7, &ReinstallInstanceParams{}, ReinstallInstanceRequest{})
+			return err
+		},
+		"new client secret": func(c *ClientWithResponses) error {
+			_, err := c.GenerateClientSecretWithResponse(ctx, &GenerateClientSecretParams{})
+			return err
+		},
+		"revoked transfer": func(c *ClientWithResponses) error {
+			_, err := c.RevokeDomainTransferOutWithResponse(ctx, "example.com", &RevokeDomainTransferOutParams{})
+			return err
+		},
+	} {
+		t.Run(name+" after a gateway error", func(t *testing.T) {
+			for _, status := range []int{http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
+				d := newDouble(t, failThen(99, status, nil))
+				err := command(d.client(t, nil))
+				var apiErr *APIError
+				if !errors.As(err, &apiErr) || apiErr.StatusCode != status || len(d.calls) != 1 {
+					t.Errorf("status %d: %d tries, err %v; want one try and the error", status, len(d.calls), err)
+				}
+			}
+		})
+
+		t.Run(name+" after a connection that broke", func(t *testing.T) {
+			d := newDouble(t, func(w http.ResponseWriter, _ *http.Request) {
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				conn.Close()
+			})
+			err := command(d.client(t, nil))
+			// No answer came back, so nothing but the lock orders this read after
+			// the stand-in's write.
+			d.mu.Lock()
+			tries := len(d.calls)
+			d.mu.Unlock()
+			if err == nil || tries != 1 {
+				t.Errorf("%d tries, err %v; want one try and an error", tries, err)
+			}
+		})
+
+		t.Run(name+" again when Contabo did not act on it", func(t *testing.T) {
+			d := newDouble(t, failThen(99, http.StatusTooManyRequests, nil))
+			if err := command(d.client(t, nil)); err == nil || len(d.calls) != defaultAttempts {
+				t.Errorf("%d tries, err %v; want %d tries", len(d.calls), err, defaultAttempts)
+			}
+		})
+	}
+}
+
+// Every PUT and DELETE of Contabo's description, so that one it adds is looked at
+// before it is repeated. A new PUT is not repeated until somebody allows it.
+func TestRepeatsAPutOrDeleteOnlyWhenItSetsOrRemovesOneThing(t *testing.T) {
+	want := map[string]bool{
+		"updatePtrRecord": true, "updateRole": true, "putFirewall": true, "updateHandle": true, "setDnsSecKeys": true,
+		"reinstallInstance": false, "generateClientSecret": false,
+
+		"deleteTag": true, "deleteAssignment": true, "deletePtrRecord": true, "deleteDnsZone": true, "deleteDnsZoneRecord": true,
+		"bulkDeleteDnsZoneRecords": true, "unassignIp": true, "deleteSecret": true, "deletePrivateNetwork": true,
+		"unassignInstancePrivateNetwork": true, "deleteUser": true, "deleteRole": true, "deleteFirewall": true,
+		"unassignInstanceFirewall": true, "deleteImage": true, "deleteSnapshot": true, "removeHandle": true, "removeDnsSecKeys": true,
+		"revokeDomainTransferOut": false,
+	}
+	var description struct {
+		Paths map[string]map[string]yaml.Node
+	}
+	if err := yaml.Unmarshal(api.Description, &description); err != nil {
+		t.Fatal(err)
+	}
+	parameter := regexp.MustCompile(`\{[^}]+\}`)
+	for path, operations := range description.Paths {
+		for method, node := range operations {
+			if method != "put" && method != "delete" {
+				continue
+			}
+			var operation struct {
+				ID string `yaml:"operationId"`
+			}
+			if err := node.Decode(&operation); err != nil {
+				t.Fatal(err)
+			}
+			for _, base := range []string{"", "/a/proxy"} {
+				req := httptest.NewRequest(strings.ToUpper(method), base+parameter.ReplaceAllString(path, "7"), nil)
+				repeated, listed := want[operation.ID]
+				if got := repeatable(req); !listed || got != repeated {
+					t.Errorf("%s (%s %s): repeated = %v, want %v; in the list of this test: %v", operation.ID, method, req.URL.Path, got, repeated, listed)
+				}
+			}
+		}
+	}
+	if repeatable(httptest.NewRequest(http.MethodPut, "/v1/something/new", nil)) {
+		t.Error("a PUT nobody has looked at is repeated")
+	}
+}
+
 func TestDoesNotRepeatWhatWillNeverSucceed(t *testing.T) {
-	for _, status := range []int{400, 403, 404, 409, 500} {
+	for _, status := range []int{400, 403, 404, 409, 501} {
 		d := newDouble(t, failThen(99, status, nil))
 		_, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{})
 		if err == nil || len(d.calls) != 1 {
@@ -308,25 +462,256 @@ func TestLoginFailureExplainsItselfWithoutTheSecrets(t *testing.T) {
 }
 
 func TestLoginIsRepeatedWhileTheLoginServerIsDown(t *testing.T) {
-	d := newDouble(t, failThen(0, 0, nil))
-	var failed atomic.Int32
-	d.loginFail = func(w http.ResponseWriter) bool {
-		if failed.Add(1) > 2 {
-			return false
-		}
-		w.WriteHeader(http.StatusServiceUnavailable)
-		return true
-	}
-	if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
-		t.Fatal(err)
-	}
-	if d.logins.Load() != 3 {
-		t.Errorf("%d logins, want 3", d.logins.Load())
+	for _, status := range []int{http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			d := newDouble(t, failThen(0, 0, nil))
+			d.loginFail = func(w http.ResponseWriter) bool {
+				if d.logins.Load() > 2 {
+					return false
+				}
+				w.WriteHeader(status)
+				return true
+			}
+			if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if n := d.logins.Load(); n != 3 {
+				t.Errorf("%d logins, want 3", n)
+			}
+		})
 	}
 }
 
-func TestStopsWaitingWhenTheRunIsCancelled(t *testing.T) {
-	d := newDouble(t, failThen(99, http.StatusTooManyRequests, http.Header{"Retry-After": {"30"}}))
+func TestWaitsAsLongAsContaboAsks(t *testing.T) {
+	const day = "Thu, 24 Dec 2026 "
+	for name, test := range map[string]struct {
+		header http.Header
+		want   time.Duration
+	}{
+		"seconds":                    {http.Header{"Retry-After": {"120"}}, 2 * time.Minute},
+		"the longest accepted":       {http.Header{"Retry-After": {"300"}}, 5 * time.Minute},
+		"a date, by Contabo's clock": {http.Header{"Retry-After": {day + "10:01:30 GMT"}, "Date": {day + "10:00:00 GMT"}}, 90 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDouble(t, failThen(1, http.StatusTooManyRequests, test.header))
+			var waits []time.Duration
+			if _, err := d.client(t, &waits).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if len(waits) != 1 || waits[0] != test.want {
+				t.Errorf("waits = %v, want one of %s", waits, test.want)
+			}
+		})
+	}
+}
+
+func TestFallsBackToItsOwnPauseWhenRetryAfterSaysNothingUseful(t *testing.T) {
+	for name, header := range map[string]http.Header{
+		"not a time":                  {"Retry-After": {"soon"}},
+		"negative":                    {"Retry-After": {"-5"}},
+		"a long number with a letter": {"Retry-After": {"99999999999999999999999999X"}},
+		"a past date":                 {"Retry-After": {"Thu, 24 Dec 2026 09:00:00 GMT"}, "Date": {"Thu, 24 Dec 2026 10:00:00 GMT"}},
+		"not there":                   {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDouble(t, failThen(1, http.StatusTooManyRequests, header))
+			var waits []time.Duration
+			if _, err := d.client(t, &waits).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if len(waits) != 1 || waits[0] < firstDelay*3/4 || waits[0] > firstDelay {
+				t.Errorf("waits = %v, want the first pause of the client's own", waits)
+			}
+		})
+	}
+}
+
+func TestGivesUpAtOnceWhenContaboAsksForTooLongAWait(t *testing.T) {
+	for name, header := range map[string]http.Header{
+		"seconds":                {"Retry-After": {"3600"}},
+		"a date":                 {"Retry-After": {"Thu, 24 Dec 2026 11:00:00 GMT"}, "Date": {"Thu, 24 Dec 2026 10:00:00 GMT"}},
+		"more than fits a clock": {"Retry-After": {"99999999999999999999"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDouble(t, failThen(99, http.StatusTooManyRequests, header))
+			var waits []time.Duration
+			_, err := d.client(t, &waits).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{})
+			var apiErr *APIError
+			if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests {
+				t.Fatalf("err = %v, want the 429", err)
+			}
+			if len(waits) != 0 || len(d.calls) != 1 {
+				t.Errorf("%d tries with waits %v, want one try and no wait", len(d.calls), waits)
+			}
+			if !strings.Contains(err.Error(), "longer than the 5m0s") {
+				t.Errorf("error does not say that the wait is too long: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoginHonoursRetryAfterToo(t *testing.T) {
+	d := newDouble(t, failThen(0, 0, nil))
+	wait := "120"
+	d.loginFail = func(w http.ResponseWriter) bool {
+		if d.logins.Load() > 1 && wait == "120" {
+			return false
+		}
+		w.Header().Set("Retry-After", wait)
+		w.WriteHeader(http.StatusTooManyRequests)
+		return true
+	}
+	var waits []time.Duration
+	if _, err := d.client(t, &waits).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(waits) != 1 || waits[0] != 2*time.Minute {
+		t.Errorf("waits = %v, want one of 2m", waits)
+	}
+
+	wait, waits = "3600", nil
+	_, err := d.client(t, &waits).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{})
+	if err == nil || !strings.Contains(err.Error(), "longer than the 5m0s") || len(waits) != 0 {
+		t.Errorf("err = %v after waits %v, want an immediate error about the hour", err, waits)
+	}
+}
+
+// The status and the headers of an answer count also when its body breaks off.
+func TestLoginHonoursRetryAfterOfABrokenAnswer(t *testing.T) {
+	for asked, want := range map[string]int32{"120": 2, "3600": 1} {
+		t.Run(asked, func(t *testing.T) {
+			d := newDouble(t, failThen(0, 0, nil))
+			d.loginFail = func(w http.ResponseWriter) bool {
+				if d.logins.Load() > 1 {
+					return false
+				}
+				w.Header().Set("Retry-After", asked)
+				w.Header().Set("Content-Length", "100")
+				w.WriteHeader(http.StatusTooManyRequests)
+				fmt.Fprint(w, `{"error":`)
+				return true
+			}
+			var waits []time.Duration
+			_, err := d.client(t, &waits).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{})
+			if n := d.logins.Load(); n != want {
+				t.Errorf("%d logins with waits %v, want %d", n, waits, want)
+			}
+			if want == 2 && (err != nil || len(waits) != 1 || waits[0] != 2*time.Minute) {
+				t.Errorf("err = %v, waits = %v, want one of 2m", err, waits)
+			}
+			if want == 1 && (err == nil || !strings.Contains(err.Error(), "longer than the 5m0s")) {
+				t.Errorf("err = %v, want an immediate error about the hour", err)
+			}
+		})
+	}
+}
+
+// refuseLogins answers every login but those after the first n with a wait.
+func (d *contaboDouble) refuseLogins(n int32, retryAfter string) {
+	d.loginFail = func(w http.ResponseWriter) bool {
+		if d.logins.Load() > n {
+			return false
+		}
+		w.Header().Set("Retry-After", retryAfter)
+		w.WriteHeader(http.StatusTooManyRequests)
+		return true
+	}
+}
+
+func TestNobodyLogsInWhileContaboWantsToBeLeftAlone(t *testing.T) {
+	read := func(ctx context.Context, c *ClientWithResponses) error {
+		_, err := c.RetrieveTagWithResponse(ctx, 7, &RetrieveTagParams{})
+		return err
+	}
+	const moment = 50 * time.Millisecond
+
+	t.Run("longer than a call may wait", func(t *testing.T) {
+		d := newDouble(t, failThen(0, 0, nil))
+		d.refuseLogins(1, "3600")
+		c := d.clientThatReallyWaits(t)
+		results := make(chan error)
+		for range 5 {
+			go func() { results <- read(context.Background(), c) }()
+		}
+		for range 5 {
+			if err := <-results; err == nil || !strings.Contains(err.Error(), "longer than the 5m0s") {
+				t.Errorf("err = %v, want the error about the hour", err)
+			}
+		}
+		if n := d.logins.Load(); n != 1 {
+			t.Errorf("%d logins, want one", n)
+		}
+	})
+
+	t.Run("after the call that was told so is cancelled", func(t *testing.T) {
+		d := newDouble(t, failThen(0, 0, nil))
+		d.refuseLogins(1, "120")
+		c := d.clientThatReallyWaits(t)
+		for range 2 {
+			ctx, cancel := context.WithTimeout(context.Background(), moment)
+			if err := read(ctx, c); !errors.Is(err, context.DeadlineExceeded) {
+				t.Errorf("err = %v, want the call's own deadline", err)
+			}
+			cancel()
+		}
+		if n := d.logins.Load(); n != 1 {
+			t.Errorf("%d logins, want one", n)
+		}
+	})
+
+	t.Run("until the wait is over", func(t *testing.T) {
+		d := newDouble(t, failThen(0, 0, nil))
+		d.refuseLogins(1, "1")
+		c := d.clientThatReallyWaits(t)
+		started := time.Now()
+		ctx, cancel := context.WithTimeout(context.Background(), moment)
+		defer cancel()
+		if err := read(ctx, c); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want the call's own deadline", err)
+		}
+		if err := read(context.Background(), c); err != nil {
+			t.Fatal(err)
+		}
+		if waited := time.Since(started); waited < 900*time.Millisecond {
+			t.Errorf("logged in again after %s, want a second", waited)
+		}
+	})
+}
+
+func TestDoesNotUseATokenThatIsNoLongerValid(t *testing.T) {
+	for name, answer := range map[string]func(w http.ResponseWriter){
+		"no lifetime": func(w http.ResponseWriter) {
+			fmt.Fprint(w, `{"access_token":"expired","expires_in":0}`)
+		},
+		"over before the answer was": func(w http.ResponseWriter) {
+			fmt.Fprint(w, `{"access_token":"expired",`)
+			_ = http.NewResponseController(w).Flush()
+			time.Sleep(1100 * time.Millisecond)
+			fmt.Fprint(w, `"expires_in":1}`)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDouble(t, failThen(0, 0, nil))
+			d.loginFail = func(w http.ResponseWriter) bool {
+				if d.logins.Load() > 1 {
+					return false
+				}
+				answer(w)
+				return true
+			}
+			if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if got := d.calls[0].authorization; got != "Bearer token-2" {
+				t.Errorf("the first call was sent with %q, want the token of a second login", got)
+			}
+		})
+	}
+}
+
+// clientThatReallyWaits has no Wait of its own, so its pauses take their time.
+func (d *contaboDouble) clientThatReallyWaits(t *testing.T) *ClientWithResponses {
+	t.Helper()
 	c, err := New(Options{
 		Credentials: Credentials{ClientID: "id", ClientSecret: "client-secret", Username: "user@example.com", Password: "api-password"},
 		BaseURL:     d.URL,
@@ -335,16 +720,66 @@ func TestStopsWaitingWhenTheRunIsCancelled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return c
+}
+
+func TestStopsWaitingWhenTheRunIsCancelled(t *testing.T) {
+	d := newDouble(t, failThen(99, http.StatusTooManyRequests, http.Header{"Retry-After": {"300"}}))
+	c := d.clientThatReallyWaits(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
 	started := time.Now()
-	_, err = c.RetrieveTagWithResponse(ctx, 7, &RetrieveTagParams{})
+	_, err := c.RetrieveTagWithResponse(ctx, 7, &RetrieveTagParams{})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v, want the deadline", err)
 	}
 	if time.Since(started) > 5*time.Second {
-		t.Error("kept waiting for the 30 seconds Contabo asked for after the run was cancelled")
+		t.Error("kept waiting for the 5 minutes Contabo asked for after the run was cancelled")
+	}
+}
+
+// Calls that run side by side share one login. One of them being told to wait
+// must not take away the others' own deadlines.
+func TestACallStopsWaitingForTheLoginOfAnother(t *testing.T) {
+	d := newDouble(t, failThen(0, 0, nil))
+	refused := make(chan struct{}, 1)
+	d.loginFail = func(w http.ResponseWriter) bool {
+		w.Header().Set("Retry-After", "300")
+		w.WriteHeader(http.StatusTooManyRequests)
+		select {
+		case refused <- struct{}{}:
+		default:
+		}
+		return true
+	}
+	c := d.clientThatReallyWaits(t)
+
+	patient, stop := context.WithCancel(context.Background())
+	first := make(chan struct{})
+	go func() {
+		defer close(first)
+		_, _ = c.RetrieveTagWithResponse(patient, 7, &RetrieveTagParams{})
+	}()
+	defer func() { stop(); <-first }()
+	<-refused
+
+	hurried, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	second := make(chan error, 1)
+	go func() {
+		_, err := c.RetrieveTagWithResponse(hurried, 7, &RetrieveTagParams{})
+		second <- err
+	}()
+	select {
+	case err := <-second:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want the deadline", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("a call past its deadline still waits for the login another call is making")
+		stop()
+		<-second
 	}
 }
 

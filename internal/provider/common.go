@@ -74,6 +74,14 @@ func apiFailure(diags *diag.Diagnostics, doing string, err error) {
 	diags.AddError("Could not "+doing, err.Error())
 }
 
+// mayHaveActed reports whether Contabo may have done what a call asked for although
+// the call failed: the connection broke, or the answer came from a gateway or from
+// a fault in the middle of the work.
+func mayHaveActed(err error) bool {
+	var refused *contabo.APIError
+	return err != nil && (!errors.As(err, &refused) || refused.StatusCode >= 500)
+}
+
 // pollEvery is the pause between two looks at something Contabo is still
 // working on, such as a server being installed. The tests shorten it.
 var pollEvery = 5 * time.Second
