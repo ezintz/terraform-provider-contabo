@@ -60,9 +60,12 @@ type Server struct {
 
 	// mu guards everything below: OpenTofu calls the provider for several
 	// resources at once.
-	mu     sync.Mutex
-	lastID int64
-	calls  map[string]int
+	mu      sync.Mutex
+	lastID  int64
+	calls   map[string]int
+	changes int
+	// userAgent is what the last call named itself.
+	userAgent string
 
 	// One field per area of the API, each declared in the file of that area
 	// together with its routes.
@@ -156,6 +159,21 @@ func (s *Server) Calls() map[string]int {
 	return calls
 }
 
+// Changes reports how many calls other than reads there were.
+func (s *Server) Changes() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.changes
+}
+
+// UserAgent is what the last call named itself, which tells the versions of the
+// provider apart.
+func (s *Server) UserAgent() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.userAgent
+}
+
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/auth/token" {
 		s.login(w, r)
@@ -196,6 +214,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	answer := httptest.NewRecorder()
 	s.mu.Lock()
 	s.calls[route.Operation.OperationID]++
+	s.userAgent = r.UserAgent()
+	if r.Method != http.MethodGet {
+		s.changes++
+	}
 	s.mux.ServeHTTP(answer, r)
 	s.mu.Unlock()
 

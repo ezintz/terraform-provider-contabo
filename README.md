@@ -96,13 +96,14 @@ cancels the old one and orders a new one.
 
 Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
 
-    make test        # every resource against a stand-in for Contabo, through the installed tofu
+    make test          # every resource against a stand-in for Contabo, through the installed tofu
+    make test-upgrade  # state and configurations of the released version keep working; downloads it
     make lint
-    make vuln        # look for known vulnerabilities in the code that is called
-    make generate    # rewrite the client from api/contabo-v1.yaml
-    make coverage    # rewrite api/coverage.md
-    make docs        # rewrite docs/ from the schema and examples/
-    make update-api  # fetch Contabo's current API description and regenerate
+    make vuln          # look for known vulnerabilities in the code that is called
+    make generate      # rewrite the client from api/contabo-v1.yaml
+    make coverage      # rewrite api/coverage.md
+    make docs          # rewrite docs/ from the schema and examples/
+    make update-api    # fetch Contabo's current API description and regenerate
     go run ./internal/tools/livecheck   # read a real account and report where Contabo's answers differ from its description
 
 How the pieces fit:

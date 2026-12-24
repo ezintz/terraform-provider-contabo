@@ -4,7 +4,7 @@ OAPI_CODEGEN = github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
 GOVULNCHECK = golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
-.PHONY: build test lint generate coverage docs update-api install vuln
+.PHONY: build test test-upgrade lint generate coverage docs update-api install vuln
 
 build:
 	go build ./...
@@ -13,6 +13,14 @@ build:
 # tofu. Needs no account and orders nothing.
 test:
 	go test ./... -count=1
+
+# Creates every resource with a released version of the plugin, which tofu
+# downloads from the registry, and goes on with this code: nothing may be
+# planned. The version is the one users upgrade from.
+UPGRADE_FROM = 0.1.0
+
+test-upgrade:
+	go test ./internal/provider -run TestUpgradeFromARelease -count=1 -upgrade-from $(UPGRADE_FROM)
 
 lint:
 	golangci-lint run
