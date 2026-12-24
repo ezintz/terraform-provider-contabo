@@ -33,6 +33,13 @@ const (
 	defaultAttempts = 5
 	firstDelay      = time.Second
 	longestDelay    = 30 * time.Second
+
+	// longestRetryAfter is how long Contabo may ask the client to wait before
+	// a try. OpenTofu shows nothing while a call waits, and a call can be told
+	// to wait before each of its four repeats: five minutes make that twenty
+	// at worst, while an hour would look like a run that hangs. Coming back
+	// earlier than asked is no alternative, because it would be refused again.
+	longestRetryAfter = 5 * time.Minute
 )
 
 // Credentials are the four values from the API details page of Contabo's
@@ -82,6 +89,7 @@ func New(o Options) (*ClientWithResponses, error) {
 	}
 	t := &transport{
 		creds:       o.Credentials,
+		loggingIn:   make(chan struct{}, 1),
 		tokenURL:    o.TokenURL,
 		userAgent:   o.UserAgent,
 		http:        o.HTTPClient,
@@ -120,9 +128,14 @@ type transport struct {
 	// it ("Request has no traceId header").
 	traceID string
 
-	// mu is held for the whole login, so that calls running side by side wait
-	// for one login instead of each starting their own.
-	mu      sync.Mutex
+	// loggingIn holds an element during a login, so that calls running side by
+	// side wait for one login instead of each starting their own. It is a
+	// channel because a login can be told to wait for minutes, and a call must
+	// be able to give up on it when its own deadline passes; a mutex cannot be
+	// given up on.
+	loggingIn chan struct{}
+
+	mu      sync.Mutex // guards the two below
 	token   string
 	expires time.Time
 }
@@ -184,7 +197,10 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 			if !t.worthRepeating(req.Method, resp.StatusCode) || attempt >= t.maxAttempts {
 				return nil, apiErr
 			}
-			delay = retryAfter(resp.Header, backoff(attempt))
+			delay, err = retryAfter(resp.Header, backoff(attempt))
+			if err != nil {
+				return nil, fmt.Errorf("%w; %w", apiErr, err)
+			}
 		}
 		if err := t.wait(ctx, delay); err != nil {
 			return nil, err
@@ -242,12 +258,42 @@ func backoff(attempt int) time.Duration {
 	return d - time.Duration(rand.Int64N(int64(d)/4+1))
 }
 
-func retryAfter(h http.Header, fallback time.Duration) time.Duration {
-	seconds, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
-	if err != nil || seconds < 0 {
-		return fallback
+// retryAfter is the pause Contabo asks for, or fallback when it asks for none.
+// It fails when Contabo asks for more than longestRetryAfter.
+func retryAfter(h http.Header, fallback time.Duration) (time.Duration, error) {
+	asked := strings.TrimSpace(h.Get("Retry-After"))
+	var pause time.Duration
+	if seconds, err := strconv.ParseUint(asked, 10, 64); err == nil || errors.Is(err, strconv.ErrRange) {
+		// Compared before the conversion, which a large number would overflow.
+		if seconds > uint64(longestRetryAfter/time.Second) {
+			return 0, tooLongAWait(asked + " seconds")
+		}
+		pause = time.Duration(seconds) * time.Second
+	} else {
+		at, err := http.ParseTime(asked)
+		if err != nil {
+			return fallback, nil
+		}
+		// Counted from the time in the same answer, so that a clock that is
+		// wrong on this machine does not change the pause.
+		now, err := http.ParseTime(h.Get("Date"))
+		if err != nil {
+			now = time.Now()
+		}
+		pause = at.Sub(now)
+		if pause <= 0 {
+			return fallback, nil
+		}
 	}
-	return min(time.Duration(seconds)*time.Second, longestDelay)
+	if pause > longestRetryAfter {
+		return 0, tooLongAWait(pause.Round(time.Second).String())
+	}
+	return pause, nil
+}
+
+func tooLongAWait(asked string) error {
+	return fmt.Errorf("the server asks to wait %s before the next try, longer than the %s this provider waits. Try again later",
+		asked, longestRetryAfter)
 }
 
 func sleep(ctx context.Context, d time.Duration) error {
@@ -267,18 +313,35 @@ func discard(resp *http.Response) {
 }
 
 func (t *transport) bearer(ctx context.Context) (string, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.token != "" && time.Now().Before(t.expires) {
-		return t.token, nil
+	select {
+	case t.loggingIn <- struct{}{}:
+		defer func() { <-t.loggingIn }()
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	if token := t.current(); token != "" {
+		return token, nil
 	}
 	token, lifetime, err := t.login(ctx)
 	if err != nil {
 		return "", err
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.token = token
 	t.expires = time.Now().Add(lifetime - tokenMargin)
 	return token, nil
+}
+
+// current is the token in use, or "" when there is none or it is about to
+// expire.
+func (t *transport) current() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if time.Now().Before(t.expires) {
+		return t.token
+	}
+	return ""
 }
 
 // forget drops the token unless another call has already replaced it.
@@ -338,7 +401,10 @@ func (t *transport) login(ctx context.Context) (string, time.Duration, error) {
 				return answer.AccessToken, time.Duration(answer.ExpiresIn) * time.Second, nil
 			case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 				failure = fmt.Errorf("contabo: login: the login server answered %s", resp.Status)
-				delay = retryAfter(resp.Header, delay)
+				delay, err = retryAfter(resp.Header, delay)
+				if err != nil {
+					return "", 0, fmt.Errorf("%w; %w", failure, err)
+				}
 			default:
 				return "", 0, loginRefused(resp.Status, answer.Error, answer.ErrorDescription)
 			}

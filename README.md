@@ -92,6 +92,16 @@ a domain: destroying such a resource cancels it to the end of its term. A
 change that replaces one of them (the plan says "must be replaced") therefore
 cancels the old one and orders a new one.
 
+### When Contabo asks to wait
+
+A call Contabo refuses because there were too many is repeated, up to four
+times. The provider waits before each repeat as long as Contabo asks for in the
+answer's `Retry-After`, given in seconds or as a date, up to 5 minutes. OpenTofu
+shows nothing while a call waits, so a long wait looks like a run that hangs.
+When Contabo asks for more than 5 minutes, the provider therefore stops at once
+and the error says how long Contabo wants to be left alone; an earlier try would
+only be refused again. Ctrl-C ends a wait early.
+
 ## Develop
 
 Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
