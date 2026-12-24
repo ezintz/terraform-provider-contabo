@@ -6,6 +6,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"regexp"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -13,50 +14,47 @@ import (
 	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
 )
 
-// losingAnswers puts a gateway before the stand-in that passes on the calls with
-// this method and path, and answers them with status whatever came back.
-func losingAnswers(t *testing.T, fake *fakeapi.Server, method string, path *regexp.Regexp, status int) {
+// lostAnswers says what a gateway before the stand-in does to some calls.
+type lostAnswers struct {
+	method string
+	path   *regexp.Regexp
+	// status is what the caller gets whatever came back; 0 breaks the
+	// connection instead.
+	status int
+	// undelivered keeps the call from reaching the stand-in.
+	undelivered bool
+	// times is how many calls this happens to; 0 means all.
+	times int32
+}
+
+func (l lostAnswers) before(t *testing.T, fake *fakeapi.Server) {
 	t.Helper()
 	target, err := url.Parse(fake.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	proxy := httputil.NewSingleHostReverseProxy(target)
+	var seen atomic.Int32
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == method && path.MatchString(r.URL.Path) {
-			proxy.ServeHTTP(httptest.NewRecorder(), r)
-			w.WriteHeader(status)
+		if r.Method != l.method || !l.path.MatchString(r.URL.Path) || (seen.Add(1) > l.times && l.times > 0) {
+			proxy.ServeHTTP(w, r)
 			return
 		}
-		proxy.ServeHTTP(w, r)
+		if !l.undelivered {
+			proxy.ServeHTTP(httptest.NewRecorder(), r)
+		}
+		if l.status == 0 {
+			panic(http.ErrAbortHandler)
+		}
+		w.WriteHeader(l.status)
 	}))
 	t.Cleanup(gateway.Close)
 	fake.URL = gateway.URL
 }
 
-// Contabo has begun to erase the disk, but nobody was told. The provider cannot
-// know either, so the error has to keep the reader from applying once more.
-func TestAReinstallationWhoseAnswerIsLostWarnsOfTheNextApply(t *testing.T) {
-	fake := fakeapi.New(t)
-	losingAnswers(t, fake, http.MethodPut, regexp.MustCompile(`^/v1/compute/instances/\d+$`), http.StatusBadGateway)
-	resource.UnitTest(t, resource.TestCase{
-		ProtoV6ProviderFactories: testProviders,
-		Steps: []resource.TestStep{
-			{Config: instanceConfig(fake, `user_data = "one"`)},
-			{
-				Config:      instanceConfig(fake, `user_data = "two"`),
-				ExpectError: regexp.MustCompile(`(?s)502 Bad Gateway.*installation\s+may\s+have\s+started.*before\s+applying\s+again`),
-			},
-		},
-	})
-	if n := fake.Calls()["reinstallInstance"]; n != 1 {
-		t.Errorf("the server was installed again %d times, want once", n)
-	}
-}
-
 func TestAClientSecretWhoseAnswerIsLostIsReplacedOnce(t *testing.T) {
 	fake := fakeapi.New(t)
-	losingAnswers(t, fake, http.MethodPut, regexp.MustCompile(`^/v1/users/client/secret$`), http.StatusBadGateway)
+	lostAnswers{method: http.MethodPut, path: regexp.MustCompile(`^/v1/users/client/secret$`), status: http.StatusBadGateway}.before(t, fake)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testProviders,
 		Steps: []resource.TestStep{{

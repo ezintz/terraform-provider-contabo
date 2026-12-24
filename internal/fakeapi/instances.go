@@ -20,6 +20,7 @@ type instance struct {
 	next     []contabo.InstanceStatus
 	hangs    bool
 	requests map[string]string // last request body by operation id
+	ids      map[string]string // its x-request-id
 }
 
 // Servers.
@@ -27,6 +28,7 @@ type instanceState struct {
 	byID map[int64]*instance
 	// nextOrder replaces the statuses the next server ordered passes through.
 	nextOrder []contabo.InstanceStatus
+	traceless bool
 }
 
 // endOfTerm is the day every cancelled server of the stand-in ends at.
@@ -37,6 +39,7 @@ func (s *Server) newInstance(displayName string) *instance {
 	image, user := "afecbb85-e2fc-46f0-9684-b46b1faf00bb", contabo.InstanceResponseDefaultUserAdmin
 	i := &instance{
 		requests: map[string]string{},
+		ids:      map[string]string{},
 		InstanceResponse: contabo.InstanceResponse{
 			InstanceId: id, Name: fmt.Sprintf("vmd%d", id), DisplayName: displayName,
 			TenantId: tenantID, CustomerId: customerID,
@@ -110,6 +113,22 @@ func (s *Server) InstanceRequest(id int64, operation string) string {
 	return s.instances.byID[id].requests[operation]
 }
 
+// InstanceRequestID is the x-request-id of that call.
+func (s *Server) InstanceRequestID(id int64, operation string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.instances.byID[id].ids[operation]
+}
+
+// HideReinstallations makes every new installation of a server finish before
+// anybody looks and keeps it out of the audit log. Contabo's description does
+// not say how soon an entry appears, nor that every change gets one.
+func (s *Server) HideReinstallations() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.instances.traceless = true
+}
+
 func (s *Server) instanceRoutes() {
 	s.instances.byID = map[int64]*instance{}
 
@@ -122,7 +141,7 @@ func (s *Server) instanceRoutes() {
 				return
 			}
 			body, _ := io.ReadAll(r.Body)
-			i.requests[operation] = string(body)
+			i.requests[operation], i.ids[operation] = string(body), r.Header.Get("x-request-id")
 			do(w, r, i, body)
 		})
 	}
@@ -159,6 +178,11 @@ func (s *Server) instanceRoutes() {
 		// The old status is still reported at first, which a provider that
 		// takes the first "running" for the end of the installation falls for.
 		i.next = []contabo.InstanceStatus{i.Status, contabo.InstanceStatusInstalling, contabo.InstanceStatusInstalling, contabo.InstanceStatusRunning}
+		if s.instances.traceless {
+			i.Status, i.next = contabo.InstanceStatusRunning, nil
+		} else {
+			s.addAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": i.InstanceId, "requestId": r.Header.Get("x-request-id")}, nil)
+		}
 		writeJSON(w, http.StatusOK, changed(r, i))
 	})
 

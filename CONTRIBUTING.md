@@ -105,7 +105,9 @@ promised is reached, and takes its limit from a `timeouts` block
   fails cleanly when the list is empty.
 - A list call goes through `contabo.All`, which walks all pages. Never read only
   the first page.
-- Leave `XRequestId` empty in the parameters; the client fills it in.
+- Leave `XRequestId` empty in the parameters; the client fills it in. Set it only
+  where the call has to be found again in an audit log, as `instance_reinstall.go`
+  does.
 
 ## Tests
 

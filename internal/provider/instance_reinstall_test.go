@@ -1,0 +1,286 @@
+package provider
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
+
+	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
+	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
+)
+
+var (
+	aServer = regexp.MustCompile(`^/v1/compute/instances/\d+$`)
+
+	// firstReinstallLost loses the answer to the first call that installs a
+	// server again. Contabo carries it out.
+	firstReinstallLost = lostAnswers{method: http.MethodPut, path: aServer, status: http.StatusBadGateway, times: 1}
+
+	lostNow = regexp.MustCompile(`(?s)502 Bad Gateway.*will\s+not\s+install\s+server\s+\d+\s+again`)
+	refused = regexp.MustCompile(`(?s)not\s+known\s+whether\s+server\s+\d+\s+was\s+installed\s+again.*tofu\s+state\s+rm.*CONTABO_INSTALL_AGAIN=[0-9a-f-]{36}`)
+)
+
+const theServer = 1001 // the first one a stand-in hands out
+
+// installs runs steps and then compares how often Contabo installed a server again.
+func installs(t *testing.T, fake *fakeapi.Server, want int, steps ...resource.TestStep) {
+	t.Helper()
+	// Deferred, so that it also reports when a step fails.
+	defer func() {
+		if n := fake.Calls()["reinstallInstance"]; n != want {
+			t.Errorf("the server was installed again %d times, want %d", n, want)
+		}
+	}()
+	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
+}
+
+func countOldImageAfter(t *testing.T, d time.Duration) {
+	before := oldImageCounts
+	oldImageCounts = d
+	t.Cleanup(func() { oldImageCounts = before })
+}
+
+func TestALostReinstallationIsFoundAtWork(t *testing.T) {
+	for name, status := range map[string]int{"500": 500, "502": 502, "503": 503, "504": 504, "broken connection": 0} {
+		t.Run(name, func(t *testing.T) {
+			fake := fakeapi.New(t)
+			lost := firstReinstallLost
+			lost.status = status
+			lost.before(t, fake)
+			installs(t, fake, 1,
+				resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+				resource.TestStep{
+					Config: instanceConfig(fake, `user_data = "two"`),
+					Check: resource.ComposeAggregateTestCheckFunc(
+						resource.TestCheckResourceAttr(web, "user_data", "two"), resource.TestCheckResourceAttr(web, "status", "running")),
+				},
+				resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), PlanOnly: true},
+			)
+		})
+	}
+}
+
+func TestALostReinstallationIsNotRepeatedByTheNextApply(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: lostNow},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused},
+		resource.TestStep{
+			// What the new installation changed on the server does not make the
+			// same change look like another one, nor does leaving out an argument.
+			PreConfig: func() {
+				fake.ChangeInstance(theServer, func(i *contabo.InstanceResponse) {
+					i.SshKeys, i.ApplicationId = []int64{99}, "app-9"
+				})
+			},
+			Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused,
+		},
+		// Going back to the old value plans nothing, but the server may not have it.
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`), PlanOnly: true},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused},
+	)
+}
+
+func TestALostReinstallationIsAlsoRefusedWhenItsValueBecomesKnownDuringTheApply(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	from := func(input string) string {
+		return instanceConfig(fake, `user_data = terraform_data.source.output`) +
+			fmt.Sprintf("resource \"terraform_data\" \"source\" {\n  input = \"two\"\n  triggers_replace = %q\n}\n", input)
+	}
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: from("a"), ExpectError: lostNow},
+		resource.TestStep{Config: from("b"), ExpectError: refused},
+	)
+}
+
+func TestALostReinstallationIsRecordedOnceTheAuditLogShowsIt(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: lostNow},
+		resource.TestStep{
+			// Somebody else's change of the same server proves nothing.
+			PreConfig: func() {
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": theServer}, nil)
+			},
+			Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused,
+		},
+		resource.TestStep{
+			PreConfig: func() {
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{
+					"instanceId": theServer, "requestId": fake.InstanceRequestID(theServer, "reinstallInstance")}, nil)
+			},
+			Config:           instanceConfig(fake, `user_data = "two"`),
+			ConfigPlanChecks: planned(web, plancheck.ResourceActionUpdate),
+			Check:            resource.TestCheckResourceAttr(web, "user_data", "two"),
+		},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), PlanOnly: true},
+	)
+}
+
+func TestALostReinstallationIsRecognisedByItsImage(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, "image_id = \"image-1\"\nuser_data = \"one\"")},
+		resource.TestStep{
+			Config: instanceConfig(fake, "image_id = \"image-2\"\nuser_data = \"two\""),
+			Check:  resource.TestCheckResourceAttr(web, "user_data", "two"),
+		},
+	)
+}
+
+func TestAReinstallationThatNeverArrivedIsSentAgain(t *testing.T) {
+	fake := fakeapi.New(t)
+	lost := firstReinstallLost
+	lost.undelivered = true
+	lost.before(t, fake)
+	two := instanceConfig(fake, "image_id = \"image-2\"\nuser_data = \"two\"")
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, "image_id = \"image-1\"\nuser_data = \"one\"")},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		resource.TestStep{Config: two, ExpectError: regexp.MustCompile(`(?s)still\s+reports\s+the\s+old\s+image.*plan\s+again`)},
+		resource.TestStep{
+			PreConfig: func() { countOldImageAfter(t, 0) },
+			Config:    two,
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(web, "user_data", "two"), resource.TestCheckResourceAttr(web, "image_id", "image-2")),
+		},
+		resource.TestStep{Config: two, PlanOnly: true},
+	)
+}
+
+// While the server is neither running nor stopped, the old image proves nothing.
+func TestTheOldImageOfAnUnsettledServerProvesNothing(t *testing.T) {
+	countOldImageAfter(t, 0)
+	fake := fakeapi.New(t)
+	lost := firstReinstallLost
+	lost.undelivered = true
+	lost.before(t, fake)
+	hold := func() {
+		fake.ChangeInstance(theServer, func(i *contabo.InstanceResponse) { i.Status = contabo.InstanceStatusError })
+	}
+	installs(t, fake, 0,
+		resource.TestStep{Config: instanceConfig(fake, `image_id = "image-1"`)},
+		resource.TestStep{Config: instanceConfig(fake, `image_id = "image-2"`), ExpectError: lostNow},
+		resource.TestStep{PreConfig: hold, Config: instanceConfig(fake, `image_id = "image-2"`), ExpectError: refused},
+	)
+}
+
+func TestTheUserCanSayThatALostReinstallationDidNotHappen(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	two := instanceConfig(fake, `user_data = "two"`)
+	installs(t, fake, 2,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		resource.TestStep{
+			PreConfig: func() { t.Setenv(installAgainEnv, "11111111-1111-4111-8111-111111111111") },
+			Config:    two, ExpectError: refused,
+		},
+		resource.TestStep{
+			PreConfig: func() {
+				t.Setenv(installAgainEnv, "11111111-1111-4111-8111-111111111111, "+fake.InstanceRequestID(theServer, "reinstallInstance"))
+			},
+			Config: two,
+			Check:  resource.TestCheckResourceAttr(web, "user_data", "two"),
+		},
+		resource.TestStep{Config: two, PlanOnly: true},
+	)
+}
+
+func TestTheUserCanSayThatALostReinstallationHappened(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	two := instanceConfig(fake, `user_data = "two"`)
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		// The block does what `tofu state rm` does.
+		resource.TestStep{Config: against(fake) + "removed {\n  from = " + web + "\n  lifecycle {\n    destroy = false\n  }\n}\n"},
+		resource.TestStep{
+			Config: two + importing(theServer),
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(web, "user_data", "two"), called(fake, "cancelInstance", 0)),
+		},
+		resource.TestStep{Config: two, PlanOnly: true},
+	)
+}
+
+// Other values need an installation whatever became of the lost one.
+func TestAnotherChangeIsInstalledAfterALostReinstallation(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	firstReinstallLost.before(t, fake)
+	installs(t, fake, 2,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: lostNow},
+		resource.TestStep{
+			Config: instanceConfig(fake, `user_data = "three"`),
+			Check: func(*terraform.State) error {
+				return sameJSON("reinstallInstance", fake.InstanceRequest(theServer, "reinstallInstance"),
+					`{"imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","defaultUser":"admin","userData":"three"}`)
+			},
+		},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "three"`), PlanOnly: true},
+	)
+}
+
+// With two answers lost, the server can have the values of either.
+func TestGoingBackToTheFirstOfTwoLostReinstallationsIsRefused(t *testing.T) {
+	fake := fakeapi.New(t)
+	fake.HideReinstallations()
+	lost := firstReinstallLost
+	lost.times = 2
+	lost.before(t, fake)
+	installs(t, fake, 2,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: lostNow},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "three"`), ExpectError: lostNow},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "three"`), ExpectError: refused},
+	)
+}
+
+func TestTheRecordOfALostReinstallationHoldsNoUserData(t *testing.T) {
+	record := func(keys ...attr.Value) string {
+		l := lostReinstall{RequestID: "a"}
+		l.Values = l.valuesOf(instanceResourceModel{
+			instanceFields: instanceFields{SSHKeys: types.SetValueMust(types.Int64Type, keys)},
+			UserData:       types.StringValue("secret-text"),
+		})
+		raw, err := json.Marshal(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	one := record(types.Int64Value(11), types.Int64Value(12))
+	if strings.Contains(one, "secret-text") {
+		t.Errorf("the record is %s", one)
+	}
+	if other := record(types.Int64Value(12), types.Int64Value(11)); one != other {
+		t.Errorf("the record depends on the order of the keys: %s, %s", one, other)
+	}
+}

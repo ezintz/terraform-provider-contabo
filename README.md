@@ -106,6 +106,28 @@ only be refused again. The same goes for the login, and there for all calls at
 once: none of them logs in again before the time Contabo asked for is over.
 Ctrl-C ends a wait early.
 
+### When the answer to a call is lost
+
+A gateway error (502, 503, 504), an internal error or a broken connection leaves
+open whether Contabo did what it was asked. The provider repeats only calls that do
+no more when they run twice. Two others need care:
+
+- **Installing a server again** erases its disk. The provider sends that call once,
+  then looks for about a minute whether Contabo is carrying it out. If nothing shows
+  it, the apply fails and the state file notes the call, with its request id and
+  the values, of `user_data` only a digest. The next plan looks again, in Contabo's audit log and at
+  the image the server reports. If the server was installed, the new values are
+  recorded and nothing is installed. If the image was to change and the old one is
+  still there after an hour, the call is sent again. If neither can be told, the
+  plan fails and nothing is erased; the error says what to check and how to go on:
+  - the server was installed: `tofu state rm` and `tofu import` it, after which the
+    next apply records the values of the configuration without installing;
+  - it was not: set `CONTABO_INSTALL_AGAIN` to the request id in the error for the
+    next plan and apply (several ids are separated by commas).
+- **Ordering a server** or anything else that costs money is also sent once, but
+  the state cannot note an object whose id is not known. Look into the customer
+  panel before applying again, or a second one may be ordered.
+
 ## Develop
 
 Needs Go, OpenTofu and jq, nothing else: no Contabo account, and nothing is ordered.

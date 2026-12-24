@@ -29,7 +29,7 @@ func TestMain(m *testing.M) {
 
 	// A developer's own credentials must not leak into tests that are meant
 	// to talk to the stand-in only.
-	for _, name := range []string{"CONTABO_CLIENT_ID", "CONTABO_CLIENT_SECRET", "CONTABO_API_USER", "CONTABO_API_PASSWORD", "CONTABO_API_URL", "CONTABO_TOKEN_URL"} {
+	for _, name := range []string{"CONTABO_CLIENT_ID", "CONTABO_CLIENT_SECRET", "CONTABO_API_USER", "CONTABO_API_PASSWORD", "CONTABO_API_URL", "CONTABO_TOKEN_URL", installAgainEnv} {
 		os.Unsetenv(name)
 	}
 	home, err := os.MkdirTemp("", "contabo-provider-test-home")
