@@ -304,9 +304,9 @@ func askedPause(h http.Header) (time.Duration, bool) {
 	value := strings.TrimSpace(h.Get("Retry-After"))
 	if value != "" && strings.Trim(value, "0123456789") == "" {
 		// The only possible error is a number too large for 64 bits, for which
-		// ParseUint returns the largest. A duration holds less than that.
-		seconds, _ := strconv.ParseUint(value, 10, 64)
-		return time.Duration(min(seconds, uint64(math.MaxInt64/time.Second))) * time.Second, true
+		// ParseInt returns the largest. A duration holds less than that.
+		seconds, _ := strconv.ParseInt(value, 10, 64)
+		return time.Duration(min(seconds, int64(math.MaxInt64/time.Second))) * time.Second, true
 	}
 	at, err := http.ParseTime(value)
 	if err != nil {
