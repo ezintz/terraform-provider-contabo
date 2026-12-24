@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -401,6 +402,10 @@ func TestOnlyAnInstallationAfterTheLostCallCounts(t *testing.T) {
 			PreConfig: func() {
 				about, changes := reinstalling(time.Now().Add(-10 * time.Minute))
 				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", about, changes)
+				// The order of the server.
+				fake.AddAudit("/v1/compute/instances/audits", "CREATED",
+					map[string]any{"instanceId": theServer, "timestamp": time.Now().UTC().Format(time.RFC3339)},
+					map[string]any{"prev": map[string]any{}, "new": map[string]any{"instanceId": theServer}})
 				// Contabo's own changes to a server, and an entry without any.
 				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": theServer, "traceId": nil},
 					map[string]any{"prev": map[string]any{"ramMb": 1}, "new": map[string]any{"ramMb": 2}})
@@ -414,19 +419,30 @@ func TestOnlyAnInstallationAfterTheLostCallCounts(t *testing.T) {
 func TestTheStandInLogsAnInstallationAsContaboDoes(t *testing.T) {
 	fake := fakeapi.New(t)
 	const log = "data.contabo_instance_audits.log"
-	var checks []resource.TestCheckFunc
-	for i, status := range []string{"reinstalling", "transferring", "installing", "running"} {
-		checks = append(checks, resource.TestMatchResourceAttr(log, fmt.Sprintf("entries.%d.changes", i), regexp.MustCompile(`"new":\{"status":"`+status+`"\}`)))
-		if i > 0 {
-			checks = append(checks, resource.TestCheckResourceAttrPair(log, "entries.0.request_id", log, fmt.Sprintf("entries.%d.request_id", i)))
-		}
-	}
 	installs(t, fake, 1,
 		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
 		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`)},
 		resource.TestStep{
 			Config: instanceConfig(fake, `user_data = "two"`) + "data \"contabo_instance_audits\" \"log\" { instance_id = " + web + ".id }\n",
-			Check:  resource.ComposeAggregateTestCheckFunc(append(checks, resource.TestCheckResourceAttr(log, "entries.#", "4"))...),
+			Check: func(s *terraform.State) error {
+				// The log of the server can have entries of other calls as well.
+				entries, call := s.RootModule().Resources[log].Primary.Attributes, fake.InstanceRequestID(theServer, "reinstallInstance")
+				var statuses []string
+				for i := 0; entries[fmt.Sprintf("entries.%d.request_id", i)] != ""; i++ {
+					if entries[fmt.Sprintf("entries.%d.request_id", i)] != call {
+						continue
+					}
+					var changes struct{ New struct{ Status string } }
+					if err := json.Unmarshal([]byte(entries[fmt.Sprintf("entries.%d.changes", i)]), &changes); err != nil {
+						return err
+					}
+					statuses = append(statuses, changes.New.Status)
+				}
+				if want := []string{"reinstalling", "transferring", "installing", "running"}; !slices.Equal(statuses, want) {
+					return fmt.Errorf("the log has the statuses %q for the installation, want %q", statuses, want)
+				}
+				return nil
+			},
 		},
 	)
 }
