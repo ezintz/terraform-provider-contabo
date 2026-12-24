@@ -14,7 +14,13 @@ permissions:
 
 jobs:
   test:
+    name: test with OpenTofu ${{ matrix.tofu }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version README.md promises to work with, and the newest.
+        tofu: ["1.11.0", "1.13.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -25,7 +31,7 @@ jobs:
       # start, so it is switched off.
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.13.13
+          tofu_version: ${{ matrix.tofu }}
           tofu_wrapper: false
       - run: go build ./...
       - run: go test ./... -count=1
