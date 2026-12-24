@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -44,9 +45,9 @@ func installs(t *testing.T, fake *fakeapi.Server, want int, steps ...resource.Te
 	resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
 }
 
-func countOldImageAfter(t *testing.T, d time.Duration) {
+func countOldImageAtOnce(t *testing.T) {
 	before := oldImageCounts
-	oldImageCounts = d
+	oldImageCounts = 0
 	t.Cleanup(func() { oldImageCounts = before })
 }
 
@@ -160,7 +161,7 @@ func TestAReinstallationThatNeverArrivedIsSentAgain(t *testing.T) {
 		resource.TestStep{Config: two, ExpectError: lostNow},
 		resource.TestStep{Config: two, ExpectError: regexp.MustCompile(`(?s)still\s+reports\s+the\s+old\s+image.*plan\s+again`)},
 		resource.TestStep{
-			PreConfig: func() { countOldImageAfter(t, 0) },
+			PreConfig: func() { countOldImageAtOnce(t) },
 			Config:    two,
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr(web, "user_data", "two"), resource.TestCheckResourceAttr(web, "image_id", "image-2")),
@@ -171,7 +172,7 @@ func TestAReinstallationThatNeverArrivedIsSentAgain(t *testing.T) {
 
 // While the server is neither running nor stopped, the old image proves nothing.
 func TestTheOldImageOfAnUnsettledServerProvesNothing(t *testing.T) {
-	countOldImageAfter(t, 0)
+	countOldImageAtOnce(t)
 	fake := fakeapi.New(t)
 	lost := firstReinstallLost
 	lost.undelivered = true
@@ -283,4 +284,165 @@ func TestTheRecordOfALostReinstallationHoldsNoUserData(t *testing.T) {
 	if other := record(types.Int64Value(12), types.Int64Value(11)); one != other {
 		t.Errorf("the record depends on the order of the keys: %s, %s", one, other)
 	}
+}
+
+// shortInstallation lets a server install as briefly as was once seen at Contabo,
+// 30 seconds, and leave no other trace: the image stays the same and the audit log
+// says nothing. Everything runs 50 times as fast as in real use.
+func shortInstallation(t *testing.T, fake *fakeapi.Server) time.Duration {
+	const faster = 50
+	before := pollEvery
+	pollEvery = lookEvery / faster
+	t.Cleanup(func() { pollEvery = before })
+	fake.ShowReinstallationsFor(30 * time.Second / faster)
+	return 30 * time.Second / faster
+}
+
+func recordsUserData(t *testing.T, fake *fakeapi.Server) {
+	t.Helper()
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), Check: resource.TestCheckResourceAttr(web, "user_data", "two")},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`), PlanOnly: true},
+	)
+}
+
+func TestAShortInstallationIsSeenAfterALostAnswer(t *testing.T) {
+	fake := fakeapi.New(t)
+	shortInstallation(t, fake)
+	firstReinstallLost.before(t, fake)
+	recordsUserData(t, fake)
+}
+
+// A gateway can give up only after the installation is over.
+func TestAShortInstallationIsSeenBeforeTheAnswerIsLost(t *testing.T) {
+	fake := fakeapi.New(t)
+	lost := firstReinstallLost
+	lost.status, lost.late = http.StatusGatewayTimeout, 2*shortInstallation(t, fake)
+	lost.before(t, fake)
+	recordsUserData(t, fake)
+}
+
+// What lost the answer can also spoil the first looks at the server.
+func TestAShortInstallationIsSeenAlthoughTheFirstLooksFail(t *testing.T) {
+	fake := fakeapi.New(t)
+	shortInstallation(t, fake)
+	firstReinstallLost.before(t, fake)
+	// Not a gateway error, which the client would repeat after real seconds.
+	failing := lostAnswers{method: http.MethodGet, path: aServer, status: http.StatusForbidden, times: 2,
+		when: func() bool { return fake.Calls()["reinstallInstance"] > 0 }}
+	failing.before(t, fake)
+	recordsUserData(t, fake)
+}
+
+func TestTheOldImageCountsAfterAQuarterOfAnHour(t *testing.T) {
+	fake := fakeapi.New(t)
+	id := fake.AddInstance("web")
+	client, err := contabo.New(contabo.Options{
+		BaseURL: fake.URL, TokenURL: fake.TokenURL,
+		Credentials: contabo.Credentials{
+			ClientID: fakeapi.ClientID, ClientSecret: fakeapi.ClientSecret, Username: fakeapi.APIUser, Password: fakeapi.APIPassword,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := instanceResource{resourceClient{client}}
+	for age, want := range map[time.Duration]verdict{14 * time.Minute: cannotTell, 16 * time.Minute: notCarriedOut} {
+		sent := time.Now().Add(-age)
+		got, _, why := r.lookUp(t.Context(), id, lostReinstall{
+			RequestID: "11111111-1111-4111-8111-111111111111", SentAt: sent, ImageBefore: *fake.Instance(id).ImageId, Image: "image-2",
+		})
+		if got != want {
+			t.Errorf("after %s: verdict %d (%s), want %d", age, got, why, want)
+		}
+		if again := sent.Add(15 * time.Minute).UTC().Format(time.RFC3339); want == cannotTell && !strings.Contains(why, again) {
+			t.Errorf("after %s the reader is told %q, want the time %s", age, why, again)
+		}
+	}
+}
+
+func reinstalling(at time.Time) (map[string]any, map[string]any) {
+	return map[string]any{"instanceId": theServer, "timestamp": at.UTC().Format("2006-01-02T15:04:05.000Z")},
+		map[string]any{"prev": map[string]any{"status": nil}, "new": map[string]any{"status": "reinstalling"}}
+}
+
+// Otherwise the old image and the time passed would be enough to send the call again.
+func TestAnInstallationBySomebodyElseIsNotErased(t *testing.T) {
+	fake := fakeapi.New(t)
+	countOldImageAtOnce(t)
+	lost := firstReinstallLost
+	lost.undelivered = true
+	lost.before(t, fake)
+	two := instanceConfig(fake, `image_id = "image-2"`)
+	installs(t, fake, 0,
+		resource.TestStep{Config: instanceConfig(fake, `image_id = "image-1"`)},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		resource.TestStep{
+			PreConfig: func() {
+				about, changes := reinstalling(time.Now())
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", about, changes)
+			},
+			Config: two, ExpectError: regexp.MustCompile(`(?s)an\s+installation\s+of\s+this\s+server\s+began\s+on.*under\s+another\s+request\s+id`),
+		},
+	)
+}
+
+func TestOnlyAnInstallationAfterTheLostCallCounts(t *testing.T) {
+	fake := fakeapi.New(t)
+	countOldImageAtOnce(t)
+	lost := firstReinstallLost
+	lost.undelivered = true
+	lost.before(t, fake)
+	two := instanceConfig(fake, `image_id = "image-2"`)
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `image_id = "image-1"`)},
+		resource.TestStep{Config: two, ExpectError: lostNow},
+		resource.TestStep{
+			PreConfig: func() {
+				about, changes := reinstalling(time.Now().Add(-10 * time.Minute))
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", about, changes)
+				// The order of the server.
+				fake.AddAudit("/v1/compute/instances/audits", "CREATED",
+					map[string]any{"instanceId": theServer, "timestamp": time.Now().UTC().Format(time.RFC3339)},
+					map[string]any{"prev": map[string]any{}, "new": map[string]any{"instanceId": theServer}})
+				// Contabo's own changes to a server, and an entry without any.
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": theServer, "traceId": nil},
+					map[string]any{"prev": map[string]any{"ramMb": 1}, "new": map[string]any{"ramMb": 2}})
+				fake.AddAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": theServer, "timestamp": time.Now().UTC().Format(time.RFC3339)}, nil)
+			},
+			Config: two,
+		},
+	)
+}
+
+func TestTheStandInLogsAnInstallationAsContaboDoes(t *testing.T) {
+	fake := fakeapi.New(t)
+	const log = "data.contabo_instance_audits.log"
+	installs(t, fake, 1,
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+		resource.TestStep{Config: instanceConfig(fake, `user_data = "two"`)},
+		resource.TestStep{
+			Config: instanceConfig(fake, `user_data = "two"`) + "data \"contabo_instance_audits\" \"log\" { instance_id = " + web + ".id }\n",
+			Check: func(s *terraform.State) error {
+				// The log of the server can have entries of other calls as well.
+				entries, call := s.RootModule().Resources[log].Primary.Attributes, fake.InstanceRequestID(theServer, "reinstallInstance")
+				var statuses []string
+				for i := 0; entries[fmt.Sprintf("entries.%d.request_id", i)] != ""; i++ {
+					if entries[fmt.Sprintf("entries.%d.request_id", i)] != call {
+						continue
+					}
+					var changes struct{ New struct{ Status string } }
+					if err := json.Unmarshal([]byte(entries[fmt.Sprintf("entries.%d.changes", i)]), &changes); err != nil {
+						return err
+					}
+					statuses = append(statuses, changes.New.Status)
+				}
+				if want := []string{"reinstalling", "transferring", "installing", "running"}; !slices.Equal(statuses, want) {
+					return fmt.Errorf("the log has the statuses %q for the installation, want %q", statuses, want)
+				}
+				return nil
+			},
+		},
+	)
 }

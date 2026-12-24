@@ -19,8 +19,10 @@ type instance struct {
 	contabo.InstanceResponse
 	next     []contabo.InstanceStatus
 	hangs    bool
+	busy     time.Time         // "installing" until then
 	requests map[string]string // last request body by operation id
 	ids      map[string]string // its x-request-id
+	logged   string            // status the audit log is at during a new installation
 }
 
 // Servers.
@@ -29,6 +31,9 @@ type instanceState struct {
 	// nextOrder replaces the statuses the next server ordered passes through.
 	nextOrder []contabo.InstanceStatus
 	traceless bool
+	// installsFor is how long a new installation shows, by the clock and not by
+	// the number of looks.
+	installsFor time.Duration
 }
 
 // endOfTerm is the day every cancelled server of the stand-in ends at.
@@ -121,12 +126,34 @@ func (s *Server) InstanceRequestID(id int64, operation string) string {
 }
 
 // HideReinstallations makes every new installation of a server finish before
-// anybody looks and keeps it out of the audit log. Contabo's description does
-// not say how soon an entry appears, nor that every change gets one.
+// anybody looks and keeps it out of the audit log. Contabo was seen to log each one
+// at once, but does not promise it.
 func (s *Server) HideReinstallations() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.instances.traceless = true
+}
+
+// ShowReinstallationsFor is HideReinstallations, except that a server reports the
+// status "installing" for this long after the call.
+func (s *Server) ShowReinstallationsFor(d time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.instances.traceless, s.instances.installsFor = true, d
+}
+
+// logInstallation writes what Contabo was seen to write for a new installation: four
+// entries under the request id of the call, one for each status. The first two come
+// at once.
+func (s *Server) logInstallation(i *instance, status string) {
+	before := any(i.logged)
+	if i.logged == "" {
+		before = nil
+	}
+	s.addAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{
+		"instanceId": i.InstanceId, "requestId": i.ids["reinstallInstance"], "timestamp": time.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+	}, map[string]any{"prev": map[string]any{"status": before}, "new": map[string]any{"status": status}})
+	i.logged = status
 }
 
 func (s *Server) instanceRoutes() {
@@ -152,8 +179,17 @@ func (s *Server) instanceRoutes() {
 	handle("GET /v1/compute/instances/{instanceId}", "retrieveInstance", func(w http.ResponseWriter, r *http.Request, i *instance, _ []byte) {
 		if len(i.next) > 0 {
 			i.Status, i.next = i.next[0], i.next[1:]
+			if installing := string(contabo.InstanceStatusInstalling); i.Status == contabo.InstanceStatusInstalling && i.logged == "transferring" {
+				s.logInstallation(i, installing)
+			} else if i.Status == contabo.InstanceStatusRunning && i.logged == installing {
+				s.logInstallation(i, string(i.Status))
+			}
 		}
-		writeJSON(w, http.StatusOK, wrapped(r, i.InstanceResponse))
+		shown := i.InstanceResponse
+		if time.Now().Before(i.busy) {
+			shown.Status = contabo.InstanceStatusInstalling
+		}
+		writeJSON(w, http.StatusOK, wrapped(r, shown))
 	})
 
 	changed := func(r *http.Request, i *instance) map[string]any {
@@ -179,9 +215,11 @@ func (s *Server) instanceRoutes() {
 		// takes the first "running" for the end of the installation falls for.
 		i.next = []contabo.InstanceStatus{i.Status, contabo.InstanceStatusInstalling, contabo.InstanceStatusInstalling, contabo.InstanceStatusRunning}
 		if s.instances.traceless {
-			i.Status, i.next = contabo.InstanceStatusRunning, nil
+			i.Status, i.next, i.busy = contabo.InstanceStatusRunning, nil, time.Now().Add(s.instances.installsFor)
 		} else {
-			s.addAudit("/v1/compute/instances/audits", "UPDATED", map[string]any{"instanceId": i.InstanceId, "requestId": r.Header.Get("x-request-id")}, nil)
+			i.logged = ""
+			s.logInstallation(i, "reinstalling")
+			s.logInstallation(i, "transferring")
 		}
 		writeJSON(w, http.StatusOK, changed(r, i))
 	})

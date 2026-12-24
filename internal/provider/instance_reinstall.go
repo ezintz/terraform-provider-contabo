@@ -32,10 +32,12 @@ const (
 )
 
 // oldImageCounts is how long after a lost call the old image has to be reported
-// before that means the call was not carried out. Contabo does not say how long
-// an accepted installation can wait for its turn, and believing the old image too
-// early would erase a disk.
-var oldImageCounts = time.Hour
+// before that means the call was not carried out. When it was watched at
+// Contabo, the new image showed at once and
+// the installation was over in about half a minute. Contabo does not say how long an
+// accepted installation can wait for its turn, and believing the old image too early
+// would erase a disk, so it is 15 minutes.
+var oldImageCounts = 15 * time.Minute
 
 // lostReinstall is a call that Contabo may or may not have carried out.
 type lostReinstall struct {
@@ -153,10 +155,12 @@ const (
 
 // lookUp asks Contabo what became of a lost call. The reason goes with cannotTell.
 //
-// The log of instances names the request id of the call behind each change, so
-// an entry proves the call. A missing entry proves nothing: the description does
-// not promise one for every change, nor when it appears. The log of instance
-// actions is of no use here, because installing is not one of the actions.
+// What it goes by was seen at Contabo. The new image shows as soon
+// as the installation begins. The log of instances has an entry under the request id
+// of the call at the moment of the call, also when the image stays the same; that the
+// id is the one the client sent was shown with a tag, whose log has the same fields.
+// The log of instance actions holds only starts, stops and restarts. Contabo promises
+// none of this, so a missing entry alone does not count as proof.
 func (r *instanceResource) lookUp(ctx context.Context, id int64, l lostReinstall) (verdict, contabo.InstanceResponse, string) {
 	server, err := readInstance(ctx, r.client, id)
 	if err != nil {
@@ -170,29 +174,15 @@ func (r *instanceResource) lookUp(ctx context.Context, id int64, l lostReinstall
 	if changesImage && image == l.Image {
 		return carriedOut, server, ""
 	}
-	entries, err := contabo.All(func(page, size *int64) ([]contabo.InstancesAuditResponse, contabo.PaginationMeta, error) {
-		reply, err := r.client.RetrieveInstancesAuditsListWithResponse(ctx, &contabo.RetrieveInstancesAuditsListParams{
-			Page: page, Size: size, InstanceId: &id, RequestId: &l.RequestID,
-		})
-		if err != nil {
-			return nil, contabo.PaginationMeta{}, err
-		}
-		if reply.JSON200 == nil {
-			return nil, contabo.PaginationMeta{}, errNoData
-		}
-		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
-	})
+	entries, err := r.instanceLog(ctx, id, &l.RequestID)
 	if err != nil {
 		return cannotTell, server, "Contabo's audit log could not be read: " + err.Error()
 	}
-	// Compared here as well, in case Contabo ignores a filter.
-	if slices.ContainsFunc(entries, func(e contabo.InstancesAuditResponse) bool {
-		return e.InstanceId == id && strings.EqualFold(e.RequestId, l.RequestID)
-	}) {
+	if len(entries) > 0 {
 		return carriedOut, server, ""
 	}
 	if !changesImage {
-		return cannotTell, server, "Contabo's audit log has no entry for it, which it may owe to a delay, and the change is not one that shows on the server itself."
+		return cannotTell, server, "Contabo's audit log has no entry for it. That speaks against an installation but does not rule it out, and the change is not one that shows on the server itself."
 	}
 	if image != l.ImageBefore || (!isRunning(server.Status) && !isStopped(server.Status)) {
 		return cannotTell, server, fmt.Sprintf("Contabo reports the image %q and the status %q, which is neither the state before nor the one after.", image, server.Status)
@@ -202,6 +192,52 @@ func (r *instanceResource) lookUp(ctx context.Context, id int64, l lostReinstall
 			"If that is still so after %s, OpenTofu takes it as not carried out: then plan again.", after.UTC().Format(time.RFC3339))
 	}
 	return notCarriedOut, server, ""
+}
+
+// instanceLog reads the audit log of one server, whole or for one request id.
+func (r *instanceResource) instanceLog(ctx context.Context, id int64, requestID *string) ([]contabo.InstancesAuditResponse, error) {
+	entries, err := contabo.All(func(page, size *int64) ([]contabo.InstancesAuditResponse, contabo.PaginationMeta, error) {
+		reply, err := r.client.RetrieveInstancesAuditsListWithResponse(ctx, &contabo.RetrieveInstancesAuditsListParams{
+			Page: page, Size: size, InstanceId: &id, RequestId: requestID,
+		})
+		if err != nil {
+			return nil, contabo.PaginationMeta{}, err
+		}
+		if reply.JSON200 == nil {
+			return nil, contabo.PaginationMeta{}, errNoData
+		}
+		return reply.JSON200.Data, reply.JSON200.UnderscorePagination, nil
+	})
+	// Compared here as well, in case Contabo ignores a filter.
+	return slices.DeleteFunc(entries, func(e contabo.InstancesAuditResponse) bool {
+		return e.InstanceId != id || (requestID != nil && !strings.EqualFold(e.RequestId, *requestID))
+	}), err
+}
+
+// clockDifference is how far the clock of this machine may be ahead of Contabo's.
+// Too much of it can only make the provider refuse an installation it could send.
+const clockDifference = time.Minute
+
+// installedByOthers describes an installation that began after the lost call under
+// another request id. It is no proof of the call, because somebody else can have
+// started it, but another one now could erase what was put on the server since.
+func (r *instanceResource) installedByOthers(ctx context.Context, id int64, l lostReinstall) (string, error) {
+	entries, err := r.instanceLog(ctx, id, nil)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range entries {
+		if e.Changes == nil || e.Timestamp.Before(l.SentAt.Add(-clockDifference)) {
+			continue
+		}
+		// The first of the statuses an installation passes through in the log. The
+		// server itself never reports it.
+		if after, _ := (*e.Changes)["new"].(map[string]any); after["status"] == "reinstalling" {
+			return fmt.Sprintf("Contabo's audit log shows that an installation of this server began on %s under another request id (%s).",
+				e.Timestamp.UTC().Format(time.RFC3339), e.RequestId), nil
+		}
+	}
+	return "", nil
 }
 
 // decide says what to do about a change that needs an installation: carriedOut
@@ -228,6 +264,13 @@ func (r *instanceResource) decide(ctx context.Context, id int64, lost []lostRein
 		found, why := cannotTell, "A later installation with other values was lost too, so either can be the one the server has now."
 		if match == last {
 			found, _, why = r.lookUp(ctx, id, l)
+			if found != carriedOut {
+				if other, err := r.installedByOthers(ctx, id, l); err != nil {
+					found, why = cannotTell, "Contabo's audit log could not be read: "+err.Error()
+				} else if other != "" {
+					found, why = cannotTell, other
+				}
+			}
 		}
 		switch found {
 		case carriedOut:
@@ -278,6 +321,8 @@ func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, s
 	}
 	state.installed(plan)
 	call.Values = call.valuesOf(state)
+	begun := r.watchForInstalling(ctx, id, before.Status)
+	defer begun()
 
 	reply, err := r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{XRequestId: call.RequestID}, body)
 	if err == nil && astray(reply, reply.JSON200 != nil) {
@@ -287,7 +332,7 @@ func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, s
 		if !mayHaveActed(err) {
 			return false, nil, err
 		}
-		if !r.seenAtWork(ctx, limit, id, call, before.Status) {
+		if !begun() && !r.seenAtWork(ctx, limit, id, call, before.Status) {
 			return false, &call, fmt.Errorf("%w\n\nThe installation may have started all the same, and Contabo does not show it so far. "+
 				"OpenTofu has noted this and will not install server %d again for the same change unless it finds that the first "+
 				"installation did not happen. Plan again to have it look; if it still cannot tell, it says what to do", err, id)
@@ -296,18 +341,50 @@ func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, s
 	return true, nil, r.waitForReinstall(ctx, limit, id, before.Status)
 }
 
+// watchForInstalling looks at the server while the call that installs it is under
+// way. A gateway can take a minute to give up on an answer, and an installation was
+// once seen to be over after half a minute. The function returned ends the watch and
+// reports whether the server was seen installing.
+func (r *instanceResource) watchForInstalling(ctx context.Context, id int64, before contabo.InstanceStatus) func() bool {
+	ctx, cancel := context.WithCancel(ctx)
+	seen, done := false, make(chan struct{})
+	go func() {
+		defer close(done)
+		for !seen {
+			// Most answers come sooner than this and need no look at all.
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(pollEvery):
+			}
+			server, err := readInstance(ctx, r.client, id)
+			seen = err == nil && installingSince(before, server.Status)
+		}
+	}()
+	return func() bool {
+		cancel()
+		<-done
+		return seen
+	}
+}
+
+// installingSince reports whether an installation has begun since the status was
+// before.
+func installingSince(before, now contabo.InstanceStatus) bool {
+	return now == contabo.InstanceStatusInstalling && before != contabo.InstanceStatusInstalling
+}
+
 // seenAtWork looks out for the installation right after its answer was lost.
 // Only then does "installing" point to that call; seen later, it could be an
-// installation somebody started in the customer panel.
+// installation somebody started in the customer panel. When the image stays the
+// same, that status and the audit log are the only signs there are. A look that
+// fails is no reason to stop, because what lost the answer can spoil it too.
 func (r *instanceResource) seenAtWork(ctx context.Context, limit time.Duration, id int64, call lostReinstall, before contabo.InstanceStatus) bool {
 	looks, seen := 0, false
 	err := waitFor(ctx, limit, "the search for server "+strconv.FormatInt(id, 10), func(ctx context.Context) (bool, error) {
-		found, server, why := r.lookUp(ctx, id, call)
-		if server.InstanceId == 0 {
-			return false, errors.New(why)
-		}
+		found, server, _ := r.lookUp(ctx, id, call)
 		looks++
-		seen = found == carriedOut || (server.Status == contabo.InstanceStatusInstalling && before != contabo.InstanceStatusInstalling)
+		seen = found == carriedOut || installingSince(before, server.Status)
 		return seen || looks >= looksForReinstall, nil
 	})
 	return err == nil && seen

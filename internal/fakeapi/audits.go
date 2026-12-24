@@ -62,6 +62,7 @@ func (s *Server) addAudit(path, action string, about map[string]any, changes map
 	if changes != nil {
 		entry["changes"] = changes
 	}
+	// about can also replace a field above, such as the time.
 	for field, value := range about {
 		entry[field] = value
 	}
