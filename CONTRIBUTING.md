@@ -142,9 +142,17 @@ re-creation after the object was deleted outside, and a wrong value rejected
 before any call is made. A list data source is tested with
 `fake.MaxPageSize = 2` and more objects than fit on a page.
 
+A resource also needs an entry in `resourceConfigs` (`resource_configs_test.go`)
+that sets every argument it has. `make test-upgrade` creates each of them with the
+released version of the provider and then plans with this code. The plan has to be
+empty and the state unchanged; anything else is what users would see after
+raising the version. An argument with a default is also left out of one entry, and
+an argument whose change makes a new object is changed in `planChanges`. After a release, set `UPGRADE_FROM` in the Makefile to it.
+
 ## Before a commit
 
     make test
+    make test-upgrade  # after a change to a resource; downloads the released version
     make lint
     make vuln        # after a change to go.mod
     make coverage    # rewrites api/coverage.md and the list of unused operations

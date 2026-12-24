@@ -19,10 +19,10 @@ networks, object storage, DNS, domains, users and roles.
 > `contabo_dns_records`, reverse DNS names, users, domains, troubleshooting
 > runs, and everything that orders or cancels.
 
-This provider is built and tested for OpenTofu 1.11 and later only. Terraform is
-neither tested nor supported. The word appears in the repository name and in the
-name of the plugin file because OpenTofu and its registry look for
-`terraform-provider-<name>`.
+This provider is built for OpenTofu 1.11 and later only. Every change is tested
+with 1.11, 1.12 and 1.13. Terraform is neither tested nor supported. The word
+appears in the repository name and in the name of the plugin file because
+OpenTofu and its registry look for `terraform-provider-<name>`.
 
 It is not made or endorsed by Contabo. Contabo publishes
 [a provider of its own](https://github.com/contabo/terraform-provider-contabo),
@@ -110,13 +110,14 @@ Ctrl-C ends a wait early.
 
 Needs Go, OpenTofu and jq, nothing else: no Contabo account, and nothing is ordered.
 
-    make test        # every resource against a stand-in for Contabo, through the installed tofu
+    make test          # every resource against a stand-in for Contabo, through the installed tofu
+    make test-upgrade  # state and configurations of the released version keep working; downloads it
     make lint
-    make vuln        # look for known vulnerabilities in the code that is called
-    make generate    # rewrite the client from api/contabo-v1.yaml
-    make coverage    # rewrite api/coverage.md
-    make docs        # rewrite docs/ from the schema and examples/
-    make update-api  # fetch Contabo's current API description and regenerate
+    make vuln          # look for known vulnerabilities in the code that is called
+    make generate      # rewrite the client from api/contabo-v1.yaml
+    make coverage      # rewrite api/coverage.md
+    make docs          # rewrite docs/ from the schema and examples/
+    make update-api    # fetch Contabo's current API description and regenerate
     go run ./internal/tools/livecheck   # read a real account and report where Contabo's answers differ from its description
 
 How the pieces fit:

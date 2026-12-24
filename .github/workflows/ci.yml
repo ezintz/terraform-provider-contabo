@@ -19,8 +19,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest version README.md promises to work with, and the newest.
-        tofu: ["1.11.0", "1.13.13"]
+        # The oldest version README.md promises to work with, and the newest
+        # patch release of each minor version after it.
+        tofu: &tofu-versions ["1.11.0", "1.12.15", "1.13.13"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -44,6 +45,20 @@ jobs:
           make docs
           git add --intent-to-add docs
           git diff --exit-code -- docs
+
+  upgrade:
+    name: upgrade from the released version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.13.13
+          tofu_wrapper: false
+      - run: make test-upgrade
 
   vulnerabilities:
     runs-on: ubuntu-latest
@@ -86,8 +101,12 @@ jobs:
           version: v2.16.0
 
   migration:
-    name: migration from Contabo's own provider
+    name: migration from Contabo's own provider with OpenTofu ${{ matrix.tofu }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tofu: *tofu-versions
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -95,6 +114,6 @@ jobs:
           go-version-file: go.mod
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          tofu_version: 1.13.13
+          tofu_version: ${{ matrix.tofu }}
           tofu_wrapper: false
       - run: make test-migration
