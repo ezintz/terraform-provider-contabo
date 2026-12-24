@@ -141,7 +141,8 @@ A resource also needs an entry in `resourceConfigs` (`resource_configs_test.go`)
 that sets every argument it has. `make test-upgrade` creates each of them with the
 released version of the provider and then plans with this code. The plan has to be
 empty and the state unchanged; anything else is what users would see after
-raising the version. After a release, set `UPGRADE_FROM` in the Makefile to it.
+raising the version. An argument with a default is also left out of one entry, and
+an argument whose change makes a new object is changed in `planChanges`. After a release, set `UPGRADE_FROM` in the Makefile to it.
 
 ## Before a commit
 

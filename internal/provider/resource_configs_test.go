@@ -3,10 +3,15 @@ package provider
 import (
 	"context"
 	"fmt"
+	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
@@ -14,7 +19,9 @@ import (
 
 // resourceConfigs has the arguments of one resource of every type, with every
 // argument set that can be. What excludes each other, such as a secret that is
-// stored and one that is not, is in variants named "<type>/<variant>". The
+// stored and one that is not, is in variants named "<type>/<variant>". The variant
+// "defaults" leaves out what has a default, because a changed default shows only
+// where the argument is not set. The
 // functions put into the stand-in what the resource needs to exist already.
 var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
 	"contabo_account_default": func(fake *fakeapi.Server) string {
@@ -32,6 +39,11 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   triggers            = { run = "1" }
   timeouts { create = "5m" }`
 	},
+	"contabo_check/defaults": func(*fakeapi.Server) string {
+		return `
+  object_id         = "4711"
+  check_template_id = 12`
+	},
 	"contabo_check_collection": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
   object_type                  = "vserver"
@@ -39,6 +51,11 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   check_collection_template_id = %d
   triggers                     = { run = "1" }
   timeouts { create = "5m" }`, fake.AddCheckCollectionTemplate("all"))
+	},
+	"contabo_check_collection/defaults": func(fake *fakeapi.Server) string {
+		return fmt.Sprintf(`
+  object_id                    = "4711"
+  check_collection_template_id = %d`, fake.AddCheckCollectionTemplate("all"))
 	},
 	"contabo_dns_record": func(fake *fakeapi.Server) string {
 		fake.AddDNSZone("example.com")
@@ -50,6 +67,13 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   prio      = 5
   weight    = 1
   port      = 993
+  data      = "mail.example.com"`
+	},
+	"contabo_dns_record/defaults": func(fake *fakeapi.Server) string {
+		fake.AddDNSZone("example.com")
+		return `
+  zone_name = "example.com"
+  type      = "MX"
   data      = "mail.example.com"`
 	},
 	"contabo_dns_record/caa": func(fake *fakeapi.Server) string {
@@ -142,6 +166,18 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   sidn_legal_form_reg_no = "12345678"
   is_default             = true`
 	},
+	// Every argument of this one fits a person as well.
+	"contabo_domain_handle/plain": func(*fakeapi.Server) string {
+		return `
+  handle_type  = "organization"
+  first_name   = "Jane"
+  last_name    = "Doe"
+  organization = "Example GmbH"
+  email        = "jane@example.com"
+  gender       = "na"
+  address      = { street = "Main Street", street_number = "12", zip_code = "80331", city = "Munich", country = "DE" }
+  phone        = { prefix = "+49", number = "891234567" }`
+	},
 	"contabo_domain_transfer_out": func(fake *fakeapi.Server) string {
 		fake.AddDomain("example.com", "CA1O1")
 		fake.AddPendingTransferOut("example.com")
@@ -168,6 +204,14 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   ] }
   timeouts { update = "5m" }`
 	},
+	"contabo_firewall/defaults": func(*fakeapi.Server) string {
+		return `
+  name  = "web"
+  rules = { inbound = [
+    { protocol = "tcp", dest_ports = ["22"], src_cidr = { ipv4 = ["203.0.113.7/32"] } },
+    { protocol = "tcp", src_cidr = { ipv6 = ["2001:db8::/32"] } },
+  ] }`
+	},
 	"contabo_firewall_assignment": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
   firewall_id = %q
@@ -185,6 +229,13 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   os_type     = "Linux"
   version     = "1.12.0"
   timeouts { create = "5m" }`
+	},
+	"contabo_image/defaults": func(*fakeapi.Server) string {
+		return `
+  name    = "Rocky Linux"
+  url     = "https://example.com/rocky.qcow2"
+  os_type = "Linux"
+  version = "1.12.0"`
 	},
 	"contabo_instance": func(*fakeapi.Server) string {
 		return `
@@ -211,6 +262,10 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
     create = "5m"
     update = "5m"
   }`
+	},
+	"contabo_instance/defaults": func(*fakeapi.Server) string {
+		return `
+  display_name = "web"`
 	},
 	"contabo_instance_password_reset": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
@@ -266,6 +321,10 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   description = "Web servers to database"
   region      = "US-east"`
 	},
+	"contabo_private_network/defaults": func(*fakeapi.Server) string {
+		return `
+  name = "backend"`
+	},
 	"contabo_private_network_assignment": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
   private_network_id = %d
@@ -296,6 +355,11 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   triggers             = { run = "1" }
   timeouts { create = "5m" }`
 	},
+	"contabo_remedy/defaults": func(*fakeapi.Server) string {
+		return `
+  object_id          = "4711"
+  remedy_template_id = 101`
+	},
 	"contabo_role": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
   name                 = "operators"
@@ -305,6 +369,10 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
     { api_name = "/v1/tags", actions = ["READ"], resources = [%[1]d] },
     { api_name = "/v1/compute/instances", actions = ["READ", "CREATE"], resources = [%[1]d] },
   ]`, fake.AddTag("web", "#0A78C3"))
+	},
+	"contabo_role/defaults": func(*fakeapi.Server) string {
+		return `
+  name = "operators"`
 	},
 	"contabo_secret": func(*fakeapi.Server) string {
 		return `
@@ -337,6 +405,11 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   color       = "#0A78C3"
   description = "Everything customers see"`
 	},
+	"contabo_tag/defaults": func(*fakeapi.Server) string {
+		return `
+  name  = "web"
+  color = "#0A78C3"`
+	},
 	"contabo_tag_assignment": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
   tag_id        = %d
@@ -354,6 +427,13 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
   secondary_email    = false
   send_invoice_email = true
   roles              = [%d]`, fake.AddRole("operators"))
+	},
+	"contabo_user/defaults": func(*fakeapi.Server) string {
+		return `
+  first_name = "Jane"
+  last_name  = "Doe"
+  email      = "jane@example.com"
+  locale     = "en"`
 	},
 	"contabo_user_client_secret": func(*fakeapi.Server) string {
 		return `
@@ -380,6 +460,175 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
     create = "5m"
     delete = "5m"
   }`
+	},
+	"contabo_vip_assignment/defaults": func(fake *fakeapi.Server) string {
+		fake.AddVIP("203.0.113.10")
+		return `
+  ip          = "203.0.113.10"
+  resource_id = 100`
+	},
+}
+
+// A planChange is one argument changed in a configuration of resourceConfigs, and
+// what has to be planned for it.
+type planChange struct {
+	argument, from, to string
+	action             plancheck.ResourceActionType
+}
+
+const (
+	replaced = plancheck.ResourceActionReplace
+	inPlace  = plancheck.ResourceActionUpdate
+)
+
+// planChanges has every argument whose change makes a new object, because a rule
+// that is lost shows only when the argument changes: the change would then be sent
+// to an object that cannot take it, or not at all. The arguments that install a
+// server again are here too: they must not order another server.
+var planChanges = map[string][]planChange{
+	"contabo_check": {
+		{"object_id", `"4711"`, `"4712"`, replaced},
+		{"check_template_id", "= 12", "= 13", replaced},
+		{"check_collection_id", "= 34", "= 35", replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_check_collection": {
+		{"object_id", `"4711"`, `"4712"`, replaced},
+		{"check_collection_template_id", "check_collection_template_id = ", "check_collection_template_id = 9", replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_dns_record": {
+		{"zone_name", `"example.com"`, `"example.net"`, replaced},
+		{"name", `"_imaps._tcp"`, `"_imap._tcp"`, replaced},
+	},
+	"contabo_dns_records": {{"zone_name", `"example.com"`, `"example.net"`, replaced}},
+	"contabo_dns_zone":    {{"zone_name", `"example.com"`, `"example.net"`, replaced}},
+	"contabo_domain":      {{"domain", `= "example.com"`, `= "example.net"`, replaced}},
+	"contabo_domain_auth_code": {
+		{"domain", `"example.com"`, `"example.net"`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_domain_dnssec": {{"domain", `= "example.com"`, `= "example.net"`, replaced}},
+	"contabo_domain_handle": {
+		{"first_name", `"Jane"`, `"Joan"`, replaced},
+		{"last_name", `"Doe"`, `"Roe"`, replaced},
+		{"organization", `"Example GmbH"`, `"Example AG"`, replaced},
+	},
+	"contabo_domain_handle/plain": {{"handle_type", `"organization"`, `"person"`, replaced}},
+	"contabo_domain_transfer_out": {
+		{"domain", `"example.com"`, `"example.net"`, replaced},
+		{"action", `"revoke"`, `"confirm"`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_firewall_assignment": {
+		{"firewall_id", `firewall_id = "`, `firewall_id = "f`, replaced},
+		{"instance_id", "= 100", "= 101", replaced},
+	},
+	"contabo_image": {
+		{"url", "rocky.qcow2", "other.qcow2", replaced},
+		{"os_type", `"Linux"`, `"Windows"`, replaced},
+		{"version", `"1.12.0"`, `"1.13.0"`, replaced},
+	},
+	"contabo_instance": {
+		{"product_id", `"V154"`, `"V153"`, replaced},
+		{"license", `"PleskHost"`, `"PleskPro"`, replaced},
+		{"period", "= 12", "= 24", replaced},
+		{"additional_ips_add_on", "additional_ips_add_on     = true", "additional_ips_add_on = false", replaced},
+		{"custom_image_add_on", "custom_image_add_on       = true", "custom_image_add_on = false", replaced},
+		{"extra_storage_add_on", `"1x1"`, `"2x1"`, replaced},
+		{"other_add_ons", "quantity = 4", "quantity = 5", replaced},
+		{"image_id", `"image-1"`, `"image-2"`, inPlace},
+		{"application_id", `"app-1"`, `"app-2"`, inPlace},
+		{"default_user", `"root"`, `"admin"`, inPlace},
+		{"ssh_keys", "[12, 11]", "[12]", inPlace},
+		{"root_password", "= 21", "= 22", inPlace},
+		{"user_data", `"#cloud-config"`, `"#cloud-config\n"`, inPlace},
+	},
+	"contabo_instance_password_reset": {
+		{"instance_id", "instance_id   = ", "instance_id   = 9", replaced},
+		{"root_password", "= 21", "= 22", replaced},
+		{"ssh_keys", "[11]", "[12]", replaced},
+		{"user_data", `"#cloud-config"`, `"#cloud-config\n"`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_instance_region_change": {
+		{"instance_id", "instance_id = ", "instance_id = 9", replaced},
+		{"region", `"US-east"`, `"US-west"`, replaced},
+		{"method", `"installation"`, `"migration"`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_instance_rescue": {
+		{"instance_id", "instance_id   = ", "instance_id   = 9", replaced},
+		{"root_password", "= 21", "= 22", replaced},
+		{"ssh_keys", "[11]", "[12]", replaced},
+		{"user_data", `"#cloud-config"`, `"#cloud-config\n"`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_instance_restart": {
+		{"instance_id", "instance_id = ", "instance_id = 9", replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_object_storage": {{"region", `"EU"`, `"US-central"`, replaced}},
+	"contabo_object_storage_credential_regeneration": {
+		{"user_id", `user_id           = "`, `user_id           = "f`, replaced},
+		{"object_storage_id", `object_storage_id = "`, `object_storage_id = "f`, replaced},
+		{"credential_id", "= 11", "= 12", replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_private_network": {{"region", `"US-east"`, `"EU"`, replaced}},
+	"contabo_private_network_assignment": {
+		{"private_network_id", "private_network_id = ", "private_network_id = 9", replaced},
+		{"instance_id", "instance_id        = 100", "instance_id = 101", replaced},
+	},
+	"contabo_ptr_record": {
+		{"ip", `"2001:db8::10"`, `"2001:db8::11"`, replaced},
+		{"ttl", "= 600", "= 601", replaced},
+	},
+	"contabo_remedy": {
+		{"object_id", `"4711"`, `"4712"`, replaced},
+		{"remedy_template_id", "= 101", "= 102", replaced},
+		{"remedy_collection_id", "= 34", "= 35", replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_secret":            {{"type", `"password"`, `"ssh"`, replaced}},
+	"contabo_secret/write_only": {{"type", `"password"`, `"ssh"`, replaced}},
+	"contabo_snapshot":          {{"instance_id", "= 12345", "= 12346", replaced}},
+	"contabo_snapshot_rollback": {
+		{"instance_id", "= 12345", "= 12346", replaced},
+		{"snapshot_id", `snapshot_id = "`, `snapshot_id = "f`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_tag_assignment": {
+		{"tag_id", "tag_id        = ", "tag_id        = 9", replaced},
+		{"resource_type", `"instance"`, `"image"`, replaced},
+		{"resource_id", `"23456"`, `"23457"`, replaced},
+	},
+	"contabo_user": {
+		{"email", `"Jane@example.com"`, `"doe@example.com"`, replaced},
+	},
+	"contabo_user_client_secret": {{"triggers", `"1"`, `"2"`, replaced}},
+	"contabo_user_email_change_request": {
+		{"user_id", `user_id  = "`, `user_id  = "f`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_user_email_verification": {
+		{"user_id", `user_id  = "`, `user_id  = "f`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+		{"redirect_url", "/welcome", "/hello", replaced},
+	},
+	"contabo_user_password_reset": {
+		{"user_id", `user_id  = "`, `user_id  = "f`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+		{"redirect_url", "/welcome", "/hello", replaced},
+	},
+	"contabo_user_recovery_codes_reset": {
+		{"user_id", `user_id  = "`, `user_id  = "f`, replaced},
+		{"triggers", `"1"`, `"2"`, replaced},
+	},
+	"contabo_vip_assignment": {
+		{"ip", `"203.0.113.10"`, `"203.0.113.11"`, replaced},
+		{"resource_type", `"bare-metal"`, `"instances"`, replaced},
+		{"resource_id", "= 100", "= 101", replaced},
 	},
 }
 
@@ -417,4 +666,56 @@ func TestEveryResourceHasAConfiguration(t *testing.T) {
 			t.Errorf("%s has no entry in resourceConfigs, so nothing tests that a release keeps its state and configuration working", name)
 		}
 	}
+}
+
+// The rules for a new object and the defaults are read from the schema, so that an
+// argument that gains or loses one is noticed here, without a released version.
+func TestEveryDefaultAndEveryReplacementIsInAConfiguration(t *testing.T) {
+	ctx := t.Context()
+	for _, create := range New("test")().Resources(ctx) {
+		var described resource.MetadataResponse
+		var defined resource.SchemaResponse
+		r := create()
+		r.Metadata(ctx, resource.MetadataRequest{ProviderTypeName: "contabo"}, &described)
+		r.Schema(ctx, resource.SchemaRequest{}, &defined)
+
+		changed := map[string]bool{}
+		for key, changes := range planChanges {
+			if name, _, _ := strings.Cut(key, "/"); name == described.TypeName {
+				for _, c := range changes {
+					changed[c.argument] = changed[c.argument] || c.action == replaced
+				}
+			}
+		}
+		for name, attribute := range defined.Schema.Attributes {
+			replaces := false
+			fields := reflect.ValueOf(attribute)
+			modifiers := fields.FieldByName("PlanModifiers")
+			for i := range modifiers.Len() {
+				replaces = replaces || strings.Contains(modifiers.Index(i).Interface().(planmodifier.Describer).Description(ctx), "destroy and recreate")
+			}
+			// These have a rule of their own that the schema does not show.
+			ownRule := described.TypeName == "contabo_instance" ||
+				slices.Contains([]string{"contabo_dns_record.name", "contabo_user.email"}, described.TypeName+"."+name)
+			// "vserver" is the only value there is, so it cannot change.
+			if name != "object_type" && !ownRule && replaces != changed[name] {
+				t.Errorf("%s.%s: a change makes a new object by the schema: %v, by planChanges: %v", described.TypeName, name, replaces, changed[name])
+			}
+
+			if fields.FieldByName("Default").IsValid() && !fields.FieldByName("Default").IsNil() && !leftOut(t, described.TypeName, name) {
+				t.Errorf("%s.%s has a default, but no entry of resourceConfigs leaves it out", described.TypeName, name)
+			}
+		}
+	}
+}
+
+func leftOut(t *testing.T, typeName, argument string) bool {
+	t.Helper()
+	set := regexp.MustCompile(`(?m)^\s*` + argument + `\s*=`)
+	for key, arguments := range resourceConfigs {
+		if name, _, _ := strings.Cut(key, "/"); name == typeName && !set.MatchString(arguments(fakeapi.New(t))) {
+			return true
+		}
+	}
+	return false
 }
