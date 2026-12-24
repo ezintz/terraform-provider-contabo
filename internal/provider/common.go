@@ -105,3 +105,10 @@ func waitFor(ctx context.Context, limit time.Duration, what string, done func(ct
 		}
 	}
 }
+
+// unexpectedAnswer is the error for an answer that is neither a refusal, which the
+// client reports, nor what Contabo's description promises for a success.
+func unexpectedAnswer(reply interface{ Status() string }) error {
+	return fmt.Errorf("the answer was %q and not the one Contabo describes for a success, so the change is not recorded. "+
+		"Something between here and Contabo may have answered. The next apply sends it again", reply.Status())
+}

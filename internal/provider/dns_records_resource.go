@@ -184,7 +184,11 @@ func (r *dnsRecordsResource) Create(ctx context.Context, req resource.CreateRequ
 	}
 	state := dnsRecordsModel{ZoneName: plan.ZoneName, Records: map[string]dnsRecordFields{}}
 	err := r.reach(ctx, plan.ZoneName.ValueString(), state.Records, plan.Records)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	// What was made before a failure has to be known. If nothing was, there is
+	// nothing to replace either, and the next plan creates the set.
+	if err == nil || len(state.Records) > 0 {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	}
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the DNS records", err)
 		return
