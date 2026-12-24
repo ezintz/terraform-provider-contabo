@@ -78,7 +78,7 @@ func (r *userClientSecretResource) Create(ctx context.Context, req resource.Crea
 		apiFailure(&resp.Diagnostics, "replace the client secret", err)
 		return
 	}
-	created, err := one(reply.JSON200, func(e *contabo.GenerateClientSecretResponse) []contabo.ClientSecretResponse { return e.Data })
+	created, err := made(reply, reply.JSON200, func(e *contabo.GenerateClientSecretResponse) []contabo.ClientSecretResponse { return e.Data })
 	if err != nil {
 		resp.Diagnostics.AddError("The new client secret is unknown",
 			"Contabo accepted the replacement but did not return the new secret. The old one has probably stopped working; "+

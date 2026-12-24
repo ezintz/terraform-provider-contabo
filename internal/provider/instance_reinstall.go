@@ -324,7 +324,10 @@ func (r *instanceResource) reinstall(ctx context.Context, limit time.Duration, s
 	begun := r.watchForInstalling(ctx, id, before.Status)
 	defer begun()
 
-	_, err = r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{XRequestId: call.RequestID}, body)
+	reply, err := r.client.ReinstallInstanceWithResponse(ctx, id, &contabo.ReinstallInstanceParams{XRequestId: call.RequestID}, body)
+	if err == nil && astray(reply, reply.JSON200 != nil) {
+		err = unexpectedAnswer(reply)
+	}
 	if err != nil {
 		if !mayHaveActed(err) {
 			return false, nil, err

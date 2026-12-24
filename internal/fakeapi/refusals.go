@@ -1,8 +1,10 @@
 package fakeapi
 
 import (
+	"io"
 	"maps"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 )
 
@@ -13,8 +15,8 @@ type refusals struct {
 	// filed under has been accepted.
 	after map[string][]string
 	// astray holds the operations that get an answer the description does not
-	// have, and that status.
-	astray map[string]int
+	// have.
+	astray map[string]strayAnswer
 	count  int
 }
 
@@ -42,14 +44,72 @@ func (s *Server) RefuseAfter(accepted, operation string) {
 	s.refusals.after[accepted] = append(s.refusals.after[accepted], operation)
 }
 
+// strayAnswer is an answer the description does not have.
+type strayAnswer struct {
+	status     int
+	carriedOut bool   // the operation is done all the same
+	ownBody    bool   // Contabo's own answer, only with another status
+	page       string // sent as HTML unless empty
+}
+
 // Misanswer makes an operation answer with a status that its description does not
 // have, without a body, and do nothing: what a proxy in between could send. What
 // RefuseAfter filed under the operation starts as if it had been accepted.
 func (s *Server) Misanswer(operation string, status int) {
+	s.stray(operation, strayAnswer{status: status})
+}
+
+// Misreport does what Misanswer does, except that the operation is carried out.
+func (s *Server) Misreport(operation string, status int) {
+	s.stray(operation, strayAnswer{status: status, carriedOut: true})
+}
+
+// Restate carries an operation out and gives its usual answer under another status.
+func (s *Server) Restate(operation string, status int) {
+	s.stray(operation, strayAnswer{status: status, carriedOut: true, ownBody: true})
+}
+
+// AnswerPage carries an operation out and answers with a page instead of JSON.
+func (s *Server) AnswerPage(operation string, status int) {
+	s.stray(operation, strayAnswer{status: status, carriedOut: true, page: "<html>Done</html>"})
+}
+
+func (s *Server) stray(operation string, answer strayAnswer) {
 	s.mustKnow(operation)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.refusals.astray[operation] = status
+	s.refusals.astray[operation] = answer
+}
+
+// RestateChanges makes every operation but the reads answer with another status of
+// success than the documented one.
+func (s *Server) RestateChanges() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.restateChanges = true
+}
+
+// otherSuccess is a status of success other than status.
+func otherSuccess(status int) int {
+	if status == http.StatusOK {
+		return http.StatusCreated
+	}
+	return http.StatusOK
+}
+
+// send writes a stray answer in place of own, the usual one.
+func (a strayAnswer) send(w http.ResponseWriter, own *httptest.ResponseRecorder) {
+	if a.page != "" {
+		w.Header().Set("Content-Type", "text/html")
+	}
+	if a.ownBody {
+		w.Header().Set("Content-Type", own.Header().Get("Content-Type"))
+	}
+	w.WriteHeader(a.status)
+	_, _ = io.WriteString(w, a.page)
+	if a.ownBody {
+		_, _ = w.Write(own.Body.Bytes())
+	}
 }
 
 // Refused returns the operations refused so far, also before the last Accept.
@@ -65,7 +125,7 @@ func (s *Server) Accept() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	refused := s.refusals.count
-	s.refusals = refusals{now: map[string]bool{}, after: map[string][]string{}, astray: map[string]int{}}
+	s.refusals = refusals{now: map[string]bool{}, after: map[string][]string{}, astray: map[string]strayAnswer{}}
 	return refused
 }
 

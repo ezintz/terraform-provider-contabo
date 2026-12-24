@@ -91,7 +91,7 @@ const oneTag = `{"data":[{"name":"web","color":"#0A78C3","tenantId":"DE","custom
 // oneTag.
 func failThen(failures int32, status int, header http.Header) http.HandlerFunc {
 	var seen atomic.Int32
-	return func(w http.ResponseWriter, _ *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
 		if seen.Add(1) <= failures {
 			for k, v := range header {
 				w.Header()[k] = v
@@ -101,6 +101,9 @@ func failThen(failures int32, status int, header http.Header) http.HandlerFunc {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusCreated)
+		}
 		fmt.Fprint(w, oneTag)
 	}
 }

@@ -183,7 +183,7 @@ func (r *roleResource) Create(ctx context.Context, req resource.CreateRequest, r
 		apiFailure(&resp.Diagnostics, "create the role", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreateRoleResponse) []contabo.CreateRoleResponseData { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreateRoleResponse) []contabo.CreateRoleResponseData { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the role", err)
 		return

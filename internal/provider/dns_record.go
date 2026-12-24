@@ -148,12 +148,12 @@ func createDNSRecord(ctx context.Context, client *contabo.ClientWithResponses, z
 	if err != nil {
 		return 0, err
 	}
-	created, err := one(reply.JSON201, func(e *contabo.ApiDnsZoneRecordResponse) []contabo.DnsZoneRecordResponse { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.ApiDnsZoneRecordResponse) []contabo.DnsZoneRecordResponse { return e.Data })
 	if err != nil {
 		return 0, err
 	}
 	if created.RecordId == 0 {
-		return 0, errNoData
+		return made(reply, reply.JSON201, func(*contabo.ApiDnsZoneRecordResponse) []int64 { return nil })
 	}
 	return int64(created.RecordId), nil
 }

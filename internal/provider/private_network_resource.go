@@ -99,7 +99,7 @@ func (r *privateNetworkResource) Create(ctx context.Context, req resource.Create
 		apiFailure(&resp.Diagnostics, "create the private network", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreatePrivateNetworkResponse) []contabo.PrivateNetworkResponse { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreatePrivateNetworkResponse) []contabo.PrivateNetworkResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the private network", err)
 		return

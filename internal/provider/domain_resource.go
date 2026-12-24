@@ -288,18 +288,23 @@ func (r *domainResource) Create(ctx context.Context, req resource.CreateRequest,
 		body.ResourceType = &t
 	}
 	reply, err := r.client.OrderDomainWithResponse(ctx, &contabo.OrderDomainParams{}, body)
-	if err != nil {
+	if err != nil && !inconclusiveAnswer(err) {
 		apiFailure(&resp.Diagnostics, "order the domain", err)
 		return
+	}
+	latest, order := contabo.DomainResponse{Domain: name}, "The order stands."
+	if err != nil {
+		order = "It is not certain that the order was accepted."
+		// Taken for ordered, because the name is all it takes to look for the
+		// domain. If Contabo has never heard of it, the next refresh drops it.
+		resp.Diagnostics.AddWarning("It is not certain that "+name+" was ordered", err.Error())
+	} else if ordered, err := made(reply, reply.JSON201, func(e *contabo.DomainCreateResponse) []contabo.DomainResponse { return e.Data }); err == nil {
+		latest = ordered
 	}
 
 	// From here on the domain is paid for. An error would mark the resource as
 	// broken, and the next apply would cancel the domain and order it again;
 	// so everything but a failed registration is only a warning.
-	latest := contabo.DomainResponse{Domain: name}
-	if ordered, err := one(reply.JSON201, func(e *contabo.DomainCreateResponse) []contabo.DomainResponse { return e.Data }); err == nil {
-		latest = ordered
-	}
 	plan.settleInto(latest)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
@@ -315,10 +320,10 @@ func (r *domainResource) Create(ctx context.Context, req resource.CreateRequest,
 			domainFailure(latest)+" The next apply cancels this order and places a new one.")
 	case err != nil:
 		resp.Diagnostics.AddWarning("The domain is ordered but not ready",
-			err.Error()+". The order stands. The status attribute shows the progress after the next refresh.")
+			err.Error()+". "+order+" The status attribute shows the progress after the next refresh.")
 	case latest.Status != contabo.DomainResponseStatusReady:
 		resp.Diagnostics.AddWarning("The domain is ordered but not ready",
-			fmt.Sprintf("Contabo reports %s as %q, which can take days. The order stands. "+
+			fmt.Sprintf("Contabo reports %s as %q, which can take days. "+order+" "+
 				"The status attribute shows the progress after the next refresh.", name, latest.Status))
 	}
 }
@@ -429,14 +434,15 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 	}
 	if body.Nameservers != nil || body.Handles != nil {
 		reply, err := r.client.UpdateDomainWithResponse(ctx, name, &contabo.UpdateDomainParams{}, body)
-		if err != nil {
+		if err != nil && !mayHaveActed(err) {
 			apiFailure(&resp.Diagnostics, "change the domain", err)
 			return
 		}
 		var seen *contabo.DomainResponse
-		if reply.JSON200 == nil {
+		if err == nil && astray(reply, reply.JSON200 != nil) {
 			err = unexpectedAnswer(reply)
-		} else {
+		}
+		if err == nil {
 			seen, err = r.settled(ctx, limit, "the change of "+name, name)
 		}
 		if err != nil {
