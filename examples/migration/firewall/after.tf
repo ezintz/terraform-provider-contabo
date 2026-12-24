@@ -1,38 +1,45 @@
 resource "contabo_firewall" "web" {
-  name         = "web"
-  description  = "HTTP for everyone, SSH from the office"
-  status       = "active"
-  instance_ids = [contabo_instance.web.id]
+  name        = "web"
+  description = "HTTP for everyone, SSH from the office"
+  status      = "active"
 
-  rules {
-    inbound {
-      protocol   = "tcp"
-      action     = "accept"
-      status     = "active"
-      dest_ports = ["80", "443"]
-      src_cidr {
-        ipv4 = ["0.0.0.0/0"]
-        ipv6 = ["::/0"]
-      }
-    }
-    inbound {
-      protocol   = "tcp"
-      action     = "accept"
-      status     = "active"
-      dest_ports = ["22"]
-      src_cidr {
-        ipv4 = ["203.0.113.7"]
-      }
-    }
-    inbound {
-      protocol = "any"
-      action   = "accept"
-      status   = "active"
-      src_cidr {
-        ipv4 = ["198.51.100.0/24"]
-      }
-    }
+  rules = {
+    inbound = [
+      {
+        protocol   = "tcp"
+        action     = "accept"
+        status     = "active"
+        dest_ports = ["80", "443"]
+        src_cidr = {
+          ipv4 = ["0.0.0.0/0"]
+          ipv6 = ["::/0"]
+        }
+      },
+      {
+        protocol   = "tcp"
+        action     = "accept"
+        status     = "active"
+        dest_ports = ["22"]
+        src_cidr = {
+          ipv4 = ["203.0.113.7/32"]
+        }
+      },
+      {
+        protocol = "" # any
+        action   = "accept"
+        status   = "active"
+        src_cidr = {
+          ipv4 = ["198.51.100.0/24"]
+        }
+      },
+    ]
   }
+}
+
+# One for each number that was in instance_ids.
+resource "contabo_firewall_assignment" "web" {
+  firewall_id = contabo_firewall.web.id
+  instance_id = contabo_instance.web.id
 }
 
 import {

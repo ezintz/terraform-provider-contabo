@@ -3,9 +3,14 @@ resource "contabo_object_storage" "backup" {
   display_name             = "backup"
   total_purchased_space_tb = 0.5
 
-  auto_scaling {
+  auto_scaling = {
     state         = "enabled"
     size_limit_tb = 1
+  }
+
+  # Refuses any plan that would cancel the storage.
+  lifecycle {
+    prevent_destroy = true
   }
 }
 

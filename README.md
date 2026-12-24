@@ -26,7 +26,9 @@ name of the plugin file because OpenTofu and its registry look for
 
 It is not made or endorsed by Contabo. Contabo publishes
 [a provider of its own](https://github.com/contabo/terraform-provider-contabo),
-which covers fewer of its API's objects.
+which covers fewer of its API's objects. The configuration and state of one do not
+work with the other; [the migration guide](docs/guides/migration.md) shows how to
+move over without ordering or cancelling anything.
 
 ## Use
 
