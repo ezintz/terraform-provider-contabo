@@ -131,6 +131,11 @@ An area's part of the stand-in has:
 It does not look into another area's state: where an operation names an object of
 another area (a server a firewall is put on), any id is accepted.
 
+The migration guide (`templates/guides/migration.md.tmpl`) shows the files in
+`examples/migration/`, and a test takes the steps of the guide with those files. A
+wrong step there can cost a reader a server, so a step that no test takes does not
+go into the guide. `make test-migration` begins with Contabo's own provider.
+
 A resource's tests cover at least: create with every attribute checked, import,
 a change in place (checking that the id stayed the same), a change that replaces,
 re-creation after the object was deleted outside, and a wrong value rejected
