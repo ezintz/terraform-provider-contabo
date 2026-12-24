@@ -5,9 +5,11 @@ version: 2
 # a SHA256SUMS file with its detached signature, and a manifest that says
 # which plugin protocol the binary speaks.
 
+# Fails when go.mod or go.sum are not tidy. Tidying here instead would build a
+# release from dependencies that are in no commit and that no test ran with.
 before:
   hooks:
-    - go mod tidy
+    - go mod tidy -diff
 
 builds:
   - env:

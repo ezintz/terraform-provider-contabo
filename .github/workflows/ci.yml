@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # release.yml runs all of this on the tagged commit first
 
 permissions:
   contents: read
@@ -33,6 +34,15 @@ jobs:
           make docs
           git add --intent-to-add docs
           git diff --exit-code -- docs
+
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make vuln
 
   lint:
     runs-on: ubuntu-latest

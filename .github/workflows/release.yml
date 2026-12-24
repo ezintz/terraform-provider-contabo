@@ -1,22 +1,31 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the plugin for every platform, signs the
-# checksum file and publishes a GitHub release. The OpenTofu registry reads
-# releases from there by itself; nothing is uploaded to it.
+# Pushing a tag such as v0.1.0 runs all of CI on the tagged commit. Only if that
+# passes, it builds the plugin for every platform, signs the checksum file and
+# publishes a GitHub release. The OpenTofu registry reads releases from there by
+# itself; nothing is uploaded to it.
 #
-# Needs two repository secrets: GPG_PRIVATE_KEY (the armoured private key whose
-# public half the registry has) and GPG_PASSPHRASE.
+# Needs two secrets, in the repository or in its environment "release":
+# GPG_PRIVATE_KEY (the armoured private key whose public half the registry has)
+# and GPG_PASSPHRASE.
 
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: verify
     runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
         with:

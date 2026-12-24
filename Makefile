@@ -2,7 +2,9 @@
 # with. Raising it can rename generated types, so regenerate and run the tests.
 OAPI_CODEGEN = github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0
 
-.PHONY: build test lint generate coverage docs update-api install
+GOVULNCHECK = golang.org/x/vuln/cmd/govulncheck@v1.11.0
+
+.PHONY: build test lint generate coverage docs update-api install vuln
 
 build:
 	go build ./...
@@ -14,6 +16,11 @@ test:
 
 lint:
 	golangci-lint run
+
+# Fails when code that is really called has a known vulnerability, in the
+# plugin, its tools or its tests.
+vuln:
+	go run $(GOVULNCHECK) -test ./...
 
 # Rewrites the client from the stored API description, corrected where the
 # real API was seen to answer differently (api/corrections.go).
