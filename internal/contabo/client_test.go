@@ -355,20 +355,23 @@ func TestLoginFailureExplainsItselfWithoutTheSecrets(t *testing.T) {
 }
 
 func TestLoginIsRepeatedWhileTheLoginServerIsDown(t *testing.T) {
-	d := newDouble(t, failThen(0, 0, nil))
-	var failed atomic.Int32
-	d.loginFail = func(w http.ResponseWriter) bool {
-		if failed.Add(1) > 2 {
-			return false
-		}
-		w.WriteHeader(http.StatusServiceUnavailable)
-		return true
-	}
-	if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
-		t.Fatal(err)
-	}
-	if d.logins.Load() != 3 {
-		t.Errorf("%d logins, want 3", d.logins.Load())
+	for _, status := range []int{http.StatusInternalServerError, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			d := newDouble(t, failThen(0, 0, nil))
+			d.loginFail = func(w http.ResponseWriter) bool {
+				if d.logins.Load() > 2 {
+					return false
+				}
+				w.WriteHeader(status)
+				return true
+			}
+			if _, err := d.client(t, nil).RetrieveTagWithResponse(context.Background(), 7, &RetrieveTagParams{}); err != nil {
+				t.Fatal(err)
+			}
+			if n := d.logins.Load(); n != 3 {
+				t.Errorf("%d logins, want 3", n)
+			}
+		})
 	}
 }
 

@@ -124,10 +124,12 @@ How the pieces fit:
   the client and the tests use the description with those corrections applied.
 - `internal/contabo` is the client. `api.gen.go` is generated from the
   description; `client.go` adds what the description cannot say: the login, a
-  request id per call, and which failed calls are safe to repeat (a refused
-  `POST` is only repeated on "too many requests", because repeating it after a
-  gateway error could order a second server; after an internal error, 500, only
-  a `GET` is repeated).
+  request id per call, and which failed calls are safe to repeat. Of the
+  calls to the API, a refused `POST` is only repeated on "too many requests",
+  because repeating it after a gateway error could order a second server; after an
+  internal error, 500, only a `GET` is repeated. The login goes to another server
+  and has a rule of its own: though a `POST`, it is repeated after "too many
+  requests", every 5xx answer and a broken connection, because it changes nothing.
 - `internal/provider` holds one file per resource or data source.
 - `internal/fakeapi` is the stand-in for Contabo the tests run against. It checks
   every request and every one of its own answers against the description.
