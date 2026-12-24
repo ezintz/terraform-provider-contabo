@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # New vulnerabilities are published for code that has not changed.
+  schedule:
+    - cron: "43 4 * * 4"
   workflow_call: # release.yml runs all of this on the tagged commit first
 
 permissions:
@@ -43,6 +46,24 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make vuln
+
+  # Builds what a tag would release, without signing or publishing it, so that
+  # a broken release configuration shows before there is a tag.
+  release-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          args: check
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          args: release --snapshot --clean --skip=publish,sign
 
   lint:
     runs-on: ubuntu-latest
