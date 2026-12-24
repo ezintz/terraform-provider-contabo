@@ -333,3 +333,30 @@ func TestAShortInstallationIsSeenAlthoughTheFirstLooksFail(t *testing.T) {
 	failing.before(t, fake)
 	recordsUserData(t, fake)
 }
+
+func TestTheOldImageCountsAfterAQuarterOfAnHour(t *testing.T) {
+	fake := fakeapi.New(t)
+	id := fake.AddInstance("web")
+	client, err := contabo.New(contabo.Options{
+		BaseURL: fake.URL, TokenURL: fake.TokenURL,
+		Credentials: contabo.Credentials{
+			ClientID: fakeapi.ClientID, ClientSecret: fakeapi.ClientSecret, Username: fakeapi.APIUser, Password: fakeapi.APIPassword,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := instanceResource{resourceClient{client}}
+	for age, want := range map[time.Duration]verdict{14 * time.Minute: cannotTell, 16 * time.Minute: notCarriedOut} {
+		sent := time.Now().Add(-age)
+		got, _, why := r.lookUp(t.Context(), id, lostReinstall{
+			RequestID: "11111111-1111-4111-8111-111111111111", SentAt: sent, ImageBefore: *fake.Instance(id).ImageId, Image: "image-2",
+		})
+		if got != want {
+			t.Errorf("after %s: verdict %d (%s), want %d", age, got, why, want)
+		}
+		if again := sent.Add(15 * time.Minute).UTC().Format(time.RFC3339); want == cannotTell && !strings.Contains(why, again) {
+			t.Errorf("after %s the reader is told %q, want the time %s", age, why, again)
+		}
+	}
+}

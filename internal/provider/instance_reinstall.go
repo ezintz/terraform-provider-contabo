@@ -33,10 +33,11 @@ const (
 
 // oldImageCounts is how long after a lost call the old image has to be reported
 // before that means the call was not carried out. When it was watched at
-// Contabo, the new image showed at once. Contabo
-// does not say how long an accepted installation can wait for its turn, though, and
-// believing the old image too early would erase a disk.
-var oldImageCounts = time.Hour
+// Contabo, the new image showed at once and
+// the installation was over in about half a minute. Contabo does not say how long an
+// accepted installation can wait for its turn, and believing the old image too early
+// would erase a disk, so it is 15 minutes.
+var oldImageCounts = 15 * time.Minute
 
 // lostReinstall is a call that Contabo may or may not have carried out.
 type lostReinstall struct {

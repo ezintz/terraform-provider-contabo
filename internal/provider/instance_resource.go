@@ -133,7 +133,7 @@ func (r *instanceResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"again, which **erases its disk**. The plan warns about it.\n\n" +
 			"If the answer to such a call is lost, OpenTofu looks for signs that Contabo carried it out: a status of `installing` during the call or right afterwards, " +
 			"the new image, or an entry in Contabo's audit log. If it finds one, it records the new values and installs nothing more. It sends the call " +
-			"again only if the image was to change and the server still reports the old one an hour later. If it cannot tell, it installs nothing, " +
+			"again only if the image was to change and the server still reports the old one 15 minutes later. If it cannot tell, it installs nothing, " +
 			"and the plan fails with an error that says how to go on: import the server again if it was installed, or set the environment variable " +
 			"`CONTABO_INSTALL_AGAIN` to the request id named there if it was not. A change to yet other values is carried out in any case.\n\n" +
 			"OpenTofu waits until the server is installed and running. If that takes longer than the time limit or fails, the server is " +
