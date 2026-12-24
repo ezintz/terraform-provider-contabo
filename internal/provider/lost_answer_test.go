@@ -32,6 +32,9 @@ type lostAnswers struct {
 	when func() bool
 }
 
+// lastLostRequestID is the x-request-id of the last call whose answer was lost.
+var lastLostRequestID atomic.Pointer[string]
+
 func (l lostAnswers) before(t *testing.T, fake *fakeapi.Server) {
 	t.Helper()
 	target, err := url.Parse(fake.URL)
@@ -45,6 +48,8 @@ func (l lostAnswers) before(t *testing.T, fake *fakeapi.Server) {
 			proxy.ServeHTTP(w, r)
 			return
 		}
+		id := r.Header.Get("x-request-id")
+		lastLostRequestID.Store(&id)
 		if !l.undelivered {
 			proxy.ServeHTTP(httptest.NewRecorder(), r)
 		}

@@ -24,6 +24,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
 )
@@ -138,6 +139,9 @@ func (r *instanceResource) Schema(ctx context.Context, _ resource.SchemaRequest,
 			"`CONTABO_INSTALL_AGAIN` to the request id named there if it was not. A change to yet other values is carried out in any case.\n\n" +
 			"OpenTofu waits until the server is installed and running. If that takes longer than the time limit or fails, the server is " +
 			"ordered all the same, and OpenTofu marks it to be replaced at the next apply; run `tofu untaint` on it to keep it.\n\n" +
+			"If the answer to the order is lost, OpenTofu looks for the server in Contabo's audit log. If it is not there, OpenTofu orders no other: " +
+			"the plan fails with an error that says how to go on, which is to import the server if it was ordered, or to set the environment variable " +
+			"`CONTABO_ORDER_AGAIN` to the request id named there if it was not. The same goes for add-ons ordered later, where the apply fails.\n\n" +
 			"After `tofu import`, what Contabo does not report (`root_password`, `user_data`, `license`, `period` and the add-ons) is taken " +
 			"from the configuration at the first apply as already true: nothing is installed or ordered for it.",
 		Attributes: map[string]schema.Attribute{
@@ -503,16 +507,29 @@ func (r *instanceResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
-	reply, err := r.client.CreateInstanceWithResponse(ctx, &contabo.CreateInstanceParams{}, order)
+	call := newOrder()
+	reply, err := r.client.CreateInstanceWithResponse(ctx, &contabo.CreateInstanceParams{XRequestId: call.RequestID}, order)
 	var created contabo.CreateInstanceResponseData
 	if err == nil {
 		created, err = made(reply, reply.JSON201, func(e *contabo.CreateInstanceResponse) []contabo.CreateInstanceResponseData { return e.Data })
 	}
-	if err != nil {
-		if mayHaveActed(err) {
-			err = fmt.Errorf("%w\n\nContabo may have accepted the order all the same. Look into the customer panel before applying again, "+
-				"or a second server may be ordered", err)
+	if mayHaveOrdered(err) {
+		if id := r.findOrder(ctx, limit, call, 0); id != 0 {
+			tflog.Warn(ctx, "The answer to an order was lost, but Contabo's audit log names the server", map[string]any{"instance_id": id, "error": err.Error()})
+			created, err = contabo.CreateInstanceResponseData{InstanceId: id}, nil
+		} else {
+			// An object without an id is saved, or the next apply would order again.
+			raw, unsaved := withoutUnknowns(req.Plan.Raw)
+			if unsaved != nil {
+				resp.Diagnostics.AddError("Could not note the order in the state file", unsaved.Error())
+			}
+			resp.State.Raw = raw
+			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("error_message"), call.note())...)
+			err = fmt.Errorf("%w\n\nContabo may have accepted the order all the same, and its audit log does not show it so far. OpenTofu has noted this "+
+				"and will not order another server by itself. Plan again to have it look; if it still cannot tell, it says what to do", err)
 		}
+	}
+	if err != nil {
 		apiFailure(&resp.Diagnostics, "order the server", err)
 		return
 	}
@@ -695,6 +712,12 @@ func (r *instanceResource) Read(ctx context.Context, req resource.ReadRequest, r
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if state.ID.IsNull() {
+		if !r.stillOpen(ctx, state, &resp.Diagnostics) {
+			resp.State.RemoveResource(ctx)
+		}
+		return
+	}
 	current, err := readInstance(ctx, r.client, state.ID.ValueInt64())
 	if contabo.IsNotFound(err) {
 		resp.State.RemoveResource(ctx)
@@ -752,18 +775,18 @@ func (r *instanceResource) Update(ctx context.Context, req resource.UpdateReques
 		save()
 	}
 
-	var upgrade contabo.UpgradeInstanceRequest
+	var addOns []string
 	if changed(state.PrivateNetworkingAddOn, plan.PrivateNetworkingAddOn, imported) && plan.PrivateNetworkingAddOn.ValueBool() {
-		upgrade.PrivateNetworking = &contabo.PrivateNetworkingUpgradeRequest{}
+		addOns = append(addOns, "private_networking_add_on")
 	}
 	if changed(state.BackupAddOn, plan.BackupAddOn, imported) && plan.BackupAddOn.ValueBool() {
-		upgrade.Backup = &contabo.Backup{}
+		addOns = append(addOns, "backup_add_on")
 	}
-	if upgrade.PrivateNetworking != nil || upgrade.Backup != nil {
-		if _, err := r.client.UpgradeInstanceWithResponse(ctx, id, &contabo.UpgradeInstanceParams{}, upgrade); err != nil {
-			apiFailure(&resp.Diagnostics, "order the add-ons for the server", err)
-			return
-		}
+	if err := r.orderAddOns(ctx, limit, id, addOns, req.Private, resp.Private, &resp.Diagnostics); err != nil {
+		apiFailure(&resp.Diagnostics, "order the add-ons for the server", err)
+	}
+	if resp.Diagnostics.HasError() {
+		return
 	}
 	state.PrivateNetworkingAddOn, state.BackupAddOn = plan.PrivateNetworkingAddOn, plan.BackupAddOn
 	save()
@@ -829,6 +852,11 @@ func (r *instanceResource) Delete(ctx context.Context, req resource.DeleteReques
 	var state instanceResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	// Reached only with -refresh=false, because Read refuses as well.
+	if state.ID.IsNull() {
+		r.stillOpen(ctx, state, &resp.Diagnostics)
 		return
 	}
 	id := state.ID.ValueInt64()

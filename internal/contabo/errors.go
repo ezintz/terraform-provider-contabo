@@ -61,3 +61,11 @@ func IsNotFound(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound && !apiErr.FetchedElsewhere
 }
+
+// LoginError is the error of a call that was not sent because there is no login for
+// it. Earlier tries of the same call may have been sent, but of a call that is not
+// safe to run twice only those that Contabo turned away.
+type LoginError struct{ err error }
+
+func (e *LoginError) Error() string { return e.err.Error() }
+func (e *LoginError) Unwrap() error { return e.err }

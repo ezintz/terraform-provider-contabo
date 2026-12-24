@@ -27,7 +27,8 @@ type instance struct {
 
 // Servers.
 type instanceState struct {
-	byID map[int64]*instance
+	unlogged bool // orders leave no trace in the audit log
+	byID     map[int64]*instance
 	// nextOrder replaces the statuses the next server ordered passes through.
 	nextOrder []contabo.InstanceStatus
 	traceless bool
@@ -101,6 +102,23 @@ func (s *Server) IgnoreShutdown(id int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.instances.byID[id].hangs = true
+}
+
+// HideOrders keeps orders of servers and add-ons out of the audit log. Contabo does
+// not promise an entry for each.
+func (s *Server) HideOrders(hidden bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.instances.unlogged = hidden
+}
+
+// logOrder writes the entry that Contabo has for a new server. That one for an
+// add-on looks the same apart from the action has not been seen.
+func (s *Server) logOrder(i *instance, action, requestID string, changes map[string]any) {
+	if !s.instances.unlogged {
+		s.addAudit("/v1/compute/instances/audits", action, map[string]any{"instanceId": i.InstanceId, "requestId": requestID},
+			map[string]any{"prev": map[string]any{}, "new": changes})
+	}
 }
 
 // NextInstancePasses sets the statuses the next server ordered passes through.
@@ -237,6 +255,7 @@ func (s *Server) instanceRoutes() {
 
 	handle("POST /v1/compute/instances/{instanceId}/upgrade", "upgradeInstance", func(w http.ResponseWriter, r *http.Request, i *instance, _ []byte) {
 		i.AddOns = append(i.AddOns, contabo.AddOnResponse{Id: 1477, Quantity: 1})
+		s.logOrder(i, "UPDATED", r.Header.Get("x-request-id"), map[string]any{"addOns": []int{1477}})
 		writeJSON(w, http.StatusOK, changed(r, i))
 	})
 
@@ -312,7 +331,8 @@ func (s *Server) orderInstance(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(raw, &body)
 
 	i := s.newInstance("")
-	i.requests["createInstance"] = string(raw)
+	i.requests["createInstance"], i.ids["createInstance"] = string(raw), r.Header.Get("x-request-id")
+	s.logOrder(i, "CREATED", r.Header.Get("x-request-id"), map[string]any{"instanceId": i.InstanceId})
 	i.install(body.ImageId, body.SshKeys, (*string)(body.DefaultUser), body.ApplicationId)
 	if body.DisplayName != nil {
 		i.DisplayName = *body.DisplayName
