@@ -189,6 +189,6 @@ func (s *Server) privateNetworkRoutes() {
 			return
 		}
 		n.drop(id)
-		writeJSON(w, http.StatusOK, assignmentLinks(r))
+		writeJSON(w, http.StatusCreated, assignmentLinks(r))
 	}))
 }

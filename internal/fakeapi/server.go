@@ -191,7 +191,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		Request:    r,
 		PathParams: pathParams,
 		Route:      route,
-		Options:    &openapi3filter.Options{AuthenticationFunc: openapi3filter.NoopAuthenticationFunc},
+		Options: &openapi3filter.Options{
+			AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
+			// Without this, an answer with a status the description lacks passes.
+			IncludeResponseStatus: true,
+		},
 	}
 	if err := openapi3filter.ValidateRequest(context.Background(), input); err != nil {
 		s.t.Errorf("fake Contabo: request %s %s does not match the API description: %v\nbody: %s", r.Method, r.URL.Path, err, body)
