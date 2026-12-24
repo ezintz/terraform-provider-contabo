@@ -288,7 +288,7 @@ func (r *domainResource) Create(ctx context.Context, req resource.CreateRequest,
 		body.ResourceType = &t
 	}
 	reply, err := r.client.OrderDomainWithResponse(ctx, &contabo.OrderDomainParams{}, body)
-	if err != nil && !undocumentedAnswer(err) {
+	if err != nil && !inconclusiveAnswer(err) {
 		apiFailure(&resp.Diagnostics, "order the domain", err)
 		return
 	}
@@ -298,7 +298,7 @@ func (r *domainResource) Create(ctx context.Context, req resource.CreateRequest,
 		// Taken for ordered, because the name is all it takes to look for the
 		// domain. If Contabo has never heard of it, the next refresh drops it.
 		resp.Diagnostics.AddWarning("It is not certain that "+name+" was ordered", err.Error())
-	} else if ordered, err := one(reply.JSON201, func(e *contabo.DomainCreateResponse) []contabo.DomainResponse { return e.Data }); err == nil {
+	} else if ordered, err := made(reply, reply.JSON201, func(e *contabo.DomainCreateResponse) []contabo.DomainResponse { return e.Data }); err == nil {
 		latest = ordered
 	}
 
@@ -439,7 +439,7 @@ func (r *domainResource) Update(ctx context.Context, req resource.UpdateRequest,
 			return
 		}
 		var seen *contabo.DomainResponse
-		if err == nil && reply.JSON200 == nil {
+		if err == nil && astray(reply, reply.JSON200 != nil) {
 			err = unexpectedAnswer(reply)
 		}
 		if err == nil {

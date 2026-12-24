@@ -71,7 +71,7 @@ func (r *domainAuthCodeResource) Create(ctx context.Context, req resource.Create
 		apiFailure(&resp.Diagnostics, "get the auth code of the domain", err)
 		return
 	}
-	answer, err := one(reply.JSON200, func(e *contabo.DomainAuthCodeRegenerateResponse) []contabo.DomainAuthCodeResponse { return e.Data })
+	answer, err := made(reply, reply.JSON200, func(e *contabo.DomainAuthCodeRegenerateResponse) []contabo.DomainAuthCodeResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "get the auth code of the domain", err)
 		return

@@ -245,7 +245,7 @@ func (r *instanceRegionChangeResource) Create(ctx context.Context, req resource.
 		apiFailure(&resp.Diagnostics, "request the move to another region", err)
 		return
 	}
-	accepted, err := one(reply.JSON200, func(e *contabo.InstanceRegionChangeResponse) []contabo.RegionChangeResponseData { return e.Data })
+	accepted, err := made(reply, reply.JSON200, func(e *contabo.InstanceRegionChangeResponse) []contabo.RegionChangeResponseData { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "read the ticket number of the move", err)
 		return

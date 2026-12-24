@@ -1,28 +1,34 @@
 package provider
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/http/httputil"
 	"net/url"
 	"regexp"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
 )
 
-// undocumentedStatuses are what no change of a resource answers with according to
-// the description. A 303 without an address leaves nothing to fetch.
-var undocumentedStatuses = []int{http.StatusAccepted, http.StatusFound, http.StatusSeeOther}
+// inconclusiveStatuses are neither a success nor a refusal. Without an address, a
+// 303 leaves nothing to fetch and a 307 nowhere to send the change.
+var inconclusiveStatuses = []int{http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect}
 
 // Several resources do more than fail when it is open whether Contabo made a
-// change. The client reports an undocumented answer as an error, and that error
-// must not make them take the answer for a refusal.
-func TestAnUndocumentedAnswerIsNotTakenForARefusal(t *testing.T) {
+// change. The client reports an answer that says neither yes nor no as an error, and
+// that error must not make them take the answer for a refusal.
+func TestAnInconclusiveAnswerIsNotTakenForARefusal(t *testing.T) {
 	says := func(pattern string) *regexp.Regexp { return regexp.MustCompile(`(?s)` + pattern) }
 	const domain = "contabo_domain.main"
 	nameserver := func(fake *fakeapi.Server, address string) string {
@@ -169,7 +175,7 @@ func TestAnUndocumentedAnswerIsNotTakenForARefusal(t *testing.T) {
 			return cancelledRun(fake, "remedy", "cancelExtRemedy", status)
 		},
 	} {
-		for _, status := range undocumentedStatuses {
+		for _, status := range inconclusiveStatuses {
 			t.Run(fmt.Sprintf("%s/%d", name, status), func(t *testing.T) {
 				fake := fakeapi.New(t)
 				resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps(fake, status)})
@@ -229,5 +235,125 @@ func TestNameServersAreDoubtedWhenTheirResultCannotBeFetched(t *testing.T) {
 				},
 			})
 		})
+	}
+}
+
+// Nobody has compared the statuses in the description with the real API.
+func TestEveryChangeCountsWithAnotherSuccessThanTheDocumentedOne(t *testing.T) {
+	for _, key := range slices.Sorted(maps.Keys(refusalCases)) {
+		t.Run(key, func(t *testing.T) {
+			c := refusalCases[key]
+			fake := fakeapi.New(t)
+			fake.RestateChanges()
+			arguments := c.arguments
+			if arguments == nil {
+				arguments = resourceConfigs[key]
+			}
+			config := against(fake) + asResource(key, arguments(fake))
+			steps := []resource.TestStep{{Config: config}, {Config: config, PlanOnly: true}}
+			for _, u := range c.updates {
+				changed := strings.Replace(config, u.from, u.to, 1)
+				steps = append(steps, resource.TestStep{Config: changed}, resource.TestStep{Config: changed, PlanOnly: true}, resource.TestStep{Config: config})
+			}
+			if c.remove.operation != "" {
+				before := 0
+				steps[len(steps)-1].Check = func(*terraform.State) error { before = fake.Calls()[c.remove.operation]; return nil }
+				steps = append(steps, resource.TestStep{Config: against(fake), Check: func(s *terraform.State) error {
+					if len(s.RootModule().Resources) != 0 || fake.Calls()[c.remove.operation] == before {
+						return fmt.Errorf("not removed: %v", s.RootModule().Resources)
+					}
+					return nil
+				}})
+			}
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
+		})
+	}
+}
+
+// createdWithoutAnswer are the resources that need nothing from the answer to
+// their creation, because they are read or known by what the configuration says.
+var createdWithoutAnswer = []string{
+	"contabo_account_default", "contabo_dns_zone", "contabo_domain", "contabo_domain_dnssec", "contabo_domain_transfer_out",
+	"contabo_firewall_assignment", "contabo_instance_password_reset", "contabo_instance_rescue", "contabo_instance_restart",
+	"contabo_private_network_assignment", "contabo_ptr_record", "contabo_snapshot_rollback", "contabo_tag_assignment",
+	"contabo_user_email_change_request", "contabo_user_email_verification", "contabo_user_password_reset",
+	"contabo_user_recovery_codes_reset", "contabo_vip_assignment",
+}
+
+func TestACreationAnsweredWithAPageIsNeitherRecordedNorHidden(t *testing.T) {
+	for _, key := range slices.Sorted(maps.Keys(refusalCases)) {
+		t.Run(key, func(t *testing.T) {
+			c := refusalCases[key]
+			fake := fakeapi.New(t)
+			arguments := c.arguments
+			if arguments == nil {
+				arguments = resourceConfigs[key]
+			}
+			config := against(fake) + asResource(key, arguments(fake))
+			typeName, _, _ := strings.Cut(key, "/")
+			fake.AnswerPage(c.create.operation, http.StatusOK)
+			steps := []resource.TestStep{{Config: config}, {Config: config, PlanOnly: true}}
+			if !slices.Contains(createdWithoutAnswer, typeName) {
+				steps = []resource.TestStep{
+					{Config: config, ExpectError: regexp.MustCompile(`(?s)200\s+OK.*may\s+have\s+been\s+made`)},
+					{Config: against(fake), Check: func(s *terraform.State) error {
+						if n := len(s.RootModule().Resources); n != 0 {
+							return fmt.Errorf("%d resources in the state", n)
+						}
+						return nil
+					}},
+				}
+			}
+			resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: steps})
+		})
+	}
+}
+
+// Contabo does not report these values, so a page that takes the place of its
+// answer must not make them count as set.
+func TestAValueContaboDoesNotReportIsDoubtedAfterAPage(t *testing.T) {
+	t.Run("secret", func(t *testing.T) {
+		fake := fakeapi.New(t)
+		config := func(value string) string {
+			return against(fake) + asResource("contabo_secret", fmt.Sprintf("\n  name  = \"root\"\n  type  = \"password\"\n  value = %q", value))
+		}
+		resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: []resource.TestStep{
+			{Config: config("First-passw0rd")},
+			{PreConfig: func() { fake.AnswerPage("updateSecret", 200) }, Config: config("Second-passw0rd"), ExpectError: regexp.MustCompile(`200\s+OK`)},
+			{PreConfig: func() { fake.Accept() }, Config: config("Second-passw0rd"), ConfigPlanChecks: planned("contabo_secret.it", plancheck.ResourceActionUpdate)},
+		}})
+	})
+	t.Run("name server", func(t *testing.T) {
+		fake := fakeapi.New(t)
+		config := func(address string) string {
+			return domainConfig(fake, "example.com", "handle-1", fmt.Sprintf(
+				"\n  nameservers = [{ hostname = \"ns1.example.com\", ip_v4 = [%q] }, { hostname = \"ns2.contabo.net\" }]", address))
+		}
+		resource.UnitTest(t, resource.TestCase{ProtoV6ProviderFactories: testProviders, Steps: []resource.TestStep{
+			{Config: config("192.0.2.1")},
+			{PreConfig: func() { fake.AnswerPage("updateDomain", 200) }, Config: config("192.0.2.2"), ExpectError: regexp.MustCompile(`200\s+OK`)},
+			{PreConfig: func() { fake.Accept() }, Config: config("192.0.2.1"), ConfigPlanChecks: domainAction("contabo_domain.main", plancheck.ResourceActionUpdate)},
+		}})
+	})
+	t.Run("user data", func(t *testing.T) {
+		fake := fakeapi.New(t)
+		fake.HideReinstallations()
+		installs(t, fake, 1,
+			resource.TestStep{Config: instanceConfig(fake, `user_data = "one"`)},
+			resource.TestStep{
+				PreConfig: func() { fake.AnswerPage("reinstallInstance", 200) }, Config: instanceConfig(fake, `user_data = "two"`),
+				ExpectError: regexp.MustCompile(`200\s+OK`),
+			},
+			resource.TestStep{PreConfig: func() { fake.Accept() }, Config: instanceConfig(fake, `user_data = "two"`), ExpectError: refused},
+		)
+	})
+}
+
+// The identifier can be in an answer that is JSON but cannot be decoded.
+func TestAnUndecodableAnswerSaysThatTheChangeMayHaveBeenMade(t *testing.T) {
+	var diags diag.Diagnostics
+	apiFailure(&diags, "create the tag", json.Unmarshal([]byte(`{"a":"b"}`), &struct{ A int }{}))
+	if text := diags[0].Detail(); !strings.Contains(text, "2xx") || !strings.Contains(text, "may have been made") {
+		t.Error(text)
 	}
 }

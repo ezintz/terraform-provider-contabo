@@ -142,7 +142,7 @@ func (r *secretResource) Create(ctx context.Context, req resource.CreateRequest,
 		apiFailure(&resp.Diagnostics, "create the secret", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreateSecretResponse) []contabo.SecretResponse { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreateSecretResponse) []contabo.SecretResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the secret", err)
 		return
@@ -192,9 +192,7 @@ func (r *secretResource) Update(ctx context.Context, req resource.UpdateRequest,
 		body.Value = plan.Value.ValueStringPointer()
 	}
 	reply, err := r.client.UpdateSecretWithResponse(ctx, id, &contabo.UpdateSecretParams{}, body)
-	if err == nil && reply.JSON200 == nil {
-		// Nothing would ever show that Contabo has not got a value that is
-		// recorded here, so an answer that does not promise it is no success.
+	if err == nil && astray(reply, reply.JSON200 != nil) {
 		err = unexpectedAnswer(reply)
 	}
 	if err != nil {

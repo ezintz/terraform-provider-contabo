@@ -239,7 +239,7 @@ func (r *objectStorageResource) Create(ctx context.Context, req resource.CreateR
 	reply, err := r.client.CreateObjectStorageWithResponse(ctx, &contabo.CreateObjectStorageParams{}, body)
 	var created contabo.CreateObjectStorageResponseData
 	if err == nil {
-		created, err = one(reply.JSON201, func(e *contabo.CreateObjectStorageResponse) []contabo.CreateObjectStorageResponseData { return e.Data })
+		created, err = made(reply, reply.JSON201, func(e *contabo.CreateObjectStorageResponse) []contabo.CreateObjectStorageResponseData { return e.Data })
 	}
 	if err != nil {
 		if mayHaveActed(err) {

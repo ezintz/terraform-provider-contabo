@@ -72,9 +72,10 @@ type Server struct {
 	calls   map[string]int
 	changes int
 	// userAgent is what the last call named itself.
-	userAgent string
-	refusals  refusals
-	refused   map[string]bool
+	userAgent      string
+	restateChanges bool
+	refusals       refusals
+	refused        map[string]bool
 
 	// One field per area of the API, each declared in the file of that area
 	// together with its routes.
@@ -235,15 +236,21 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	astray, isAstray := s.refusals.astray[route.Operation.OperationID]
 	if isAstray {
-		if s.refusals.carriedOut[route.Operation.OperationID] {
-			s.mux.ServeHTTP(httptest.NewRecorder(), r)
+		own := httptest.NewRecorder()
+		if astray.carriedOut {
+			s.mux.ServeHTTP(own, r)
 		}
-		answer.WriteHeader(astray)
+		astray.send(answer, own)
 		s.accepted(route.Operation.OperationID)
 	} else if !s.refuse(answer, route.Operation.OperationID) {
 		s.mux.ServeHTTP(answer, r)
 		if answer.Code < 400 {
 			s.accepted(route.Operation.OperationID)
+		}
+		if s.restateChanges && r.Method != http.MethodGet && answer.Code < 300 {
+			own := answer
+			answer, isAstray = httptest.NewRecorder(), true
+			strayAnswer{status: otherSuccess(own.Code), ownBody: true}.send(answer, own)
 		}
 	}
 	s.mu.Unlock()

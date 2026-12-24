@@ -159,9 +159,12 @@ How the pieces fit:
   "too many requests", every 5xx answer and a broken connection, because it changes
   nothing.
 
-  A redirect is followed and the last answer counts. It is a success only with the
-  status the description documents for the operation (`answers.gen.go`, also
-  generated); any other status is an error. After 307 and 308 a call that changes
+  A redirect is followed and the last answer counts. It is a success with any 2xx.
+  When that is another status than the description documents for the operation
+  (`answers.gen.go`, also generated), the call counts all the same and a warning goes
+  to the log, which `TF_LOG_PROVIDER=WARN` shows. A change that succeeded without
+  the data the provider needs from the answer, such as the id of a new object, ends in
+  an error that says that it may have been made. After 307 and 308 a call that changes
   something is sent to the new address unchanged. After 303 the result is fetched
   from there. After 301 and 302 such a call fails: servers mean both "not here" and
   "done, look there" by them, and the `GET` that Go sends by itself would succeed

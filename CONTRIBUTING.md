@@ -97,12 +97,16 @@ promised is reached, and takes its limit from a `timeouts` block
 
 ## Calling Contabo
 
-- Every method of the client returns an error for any answer but the success the
-  description documents, so a caller checks `err` and nothing else. Report it with
+- Every method of the client returns an error for any answer that is not a 2xx, so
+  a caller checks `err` and nothing else. Report it with
   `apiFailure(&resp.Diagnostics, "create the tag", err)`; the text completes
   "Could not …".
 - Contabo wraps even a single object in a list under `data`; `one` unwraps it and
   fails cleanly when the list is empty.
+- `made` does the same for the answer to a change. There a missing object does not
+  mean that nothing happened, and the error says so. Where Contabo does not report
+  what was changed, check `astray` too, or a page sent by something in between
+  would count as Contabo's word.
 - A list call goes through `contabo.All`, which walks all pages. Never read only
   the first page.
 - Leave `XRequestId` empty in the parameters; the client fills it in. Set it only

@@ -201,7 +201,7 @@ func (r *domainHandleResource) Create(ctx context.Context, req resource.CreateRe
 		apiFailure(&resp.Diagnostics, "create the domain handle", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.HandleCreateResponse) []contabo.HandleResponse { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.HandleCreateResponse) []contabo.HandleResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the domain handle", err)
 		return

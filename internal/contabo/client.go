@@ -84,8 +84,7 @@ type Options struct {
 
 // New returns the generated client on top of a transport that logs in, adds
 // the request id Contabo demands, repeats calls that are safe to repeat and
-// turns every last answer that the description does not document as the success of
-// the call into an *APIError.
+// turns every last answer that is not a success (2xx) into an *APIError.
 func New(o Options) (*ClientWithResponses, error) {
 	if missing := o.Credentials.Missing(); len(missing) > 0 {
 		return nil, fmt.Errorf("contabo: no %s given", strings.Join(missing, ", "))
@@ -196,7 +195,8 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 			}
 			delay = backoff(attempt)
 
-		case succeeded(req, t.basePath, resp):
+		case succeeded(req, resp):
+			t.prepare(req, resp)
 			return resp, nil
 
 		case resp.StatusCode == http.StatusUnauthorized && !loggedInAgain && (!fetchedElsewhere(req, resp) || repeatable(req)):
@@ -512,8 +512,8 @@ func loginRefused(status, code, description string) error {
 	return fmt.Errorf("contabo: login refused: %s%s", reason, hint)
 }
 
-// readError consumes the response. What an unexpected success or a redirect
-// carries is left out: it is no error message and can hold a secret.
+// readError consumes the response. What a redirect or a page fetched
+// after one carries is left out: it is no error message and can hold a secret.
 func readError(resp *http.Response, req *http.Request, requestID string) *APIError {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	_ = resp.Body.Close()

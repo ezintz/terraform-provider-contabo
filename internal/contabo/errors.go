@@ -6,8 +6,7 @@ import (
 	"net/http"
 )
 
-// APIError is any last answer, after redirects, that the API description does not
-// document as the success of the call. Every method of the client returns it as its
+// APIError is any last answer, after redirects, that is not a success (2xx). Every method of the client returns it as its
 // error, so a caller never has to look at the status of a response it was handed.
 type APIError struct {
 	StatusCode int
@@ -33,7 +32,7 @@ func (e *APIError) Error() string {
 		if e.Location != "" {
 			text += " to " + e.Location
 		}
-		text += ", which Contabo's API description does not document as a success of this call"
+		text += ", which is neither a success nor a refusal"
 		if e.Method != http.MethodGet {
 			text += ". It may or may not have been carried out"
 		}
@@ -44,16 +43,16 @@ func (e *APIError) Error() string {
 	return text + " (request id " + e.RequestID + ")"
 }
 
-// Undocumented reports whether the answer is no refusal but not the success the
-// description documents either.
-func (e *APIError) Undocumented() bool {
+// Inconclusive reports whether the answer is neither a refusal nor a success, such
+// as a redirect that was not followed.
+func (e *APIError) Inconclusive() bool {
 	return e.StatusCode < 400 || e.FetchedElsewhere
 }
 
 // LeavesOpen reports whether the answer says neither that the call was carried out
 // nor that it was refused.
 func (e *APIError) LeavesOpen() bool {
-	return e.Undocumented() || e.StatusCode >= 500
+	return e.Inconclusive() || e.StatusCode >= 500
 }
 
 // IsNotFound reports whether Contabo answered that the object does not exist,

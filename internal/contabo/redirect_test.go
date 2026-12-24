@@ -1,6 +1,7 @@
 package contabo
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/hashicorp/terraform-plugin-log/tflogtest"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/ezintz/terraform-provider-contabo/api"
@@ -99,11 +101,11 @@ func TestFollowsRedirectsAndJudgesTheLastAnswer(t *testing.T) {
 		"removal 307":             {remove, 307, "/new", answering(204, json, ""), "DELETE /v1/tags/7, DELETE /new", ""},
 		"change 307 then refused": {change, 307, "/new", answering(409, json, "{}"), "PATCH /v1/tags/7, PATCH /new", "409 Conflict"},
 
-		"change 303":                {change, 303, "/new", good, "PATCH /v1/tags/7, GET /new", ""},
-		"change 303 to a page":      {change, 303, "/new", page, "PATCH /v1/tags/7, GET /new", "303"},
-		"change 303 to nothing":     {change, 303, "/new", answering(404, json, "{}"), "PATCH /v1/tags/7, GET /new", "404 Not Found"},
-		"order 303 to a 200":        {create, 303, "/new", good, "POST /v1/tags, GET /new", "200 OK"},
-		"change accepted for later": {change, 202, "", nil, "PATCH /v1/tags/7", "202 Accepted"},
+		"change 303":            {change, 303, "/new", good, "PATCH /v1/tags/7, GET /new", ""},
+		"change 303 to a page":  {change, 303, "/new", page, "PATCH /v1/tags/7, GET /new", "303"},
+		"change 303 to nothing": {change, 303, "/new", answering(404, json, "{}"), "PATCH /v1/tags/7, GET /new", "404 Not Found"},
+		"order 303 to a 200":    {create, 303, "/new", good, "POST /v1/tags, GET /new", ""},
+		"order 303 to a page":   {create, 303, "/new", page, "POST /v1/tags, GET /new", "303"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := newDouble(t, redirecting(c.status, c.location, c.then))
@@ -219,9 +221,73 @@ func TestGivesUpAfterTenRedirects(t *testing.T) {
 	}
 }
 
-// Every operation of Contabo's description succeeds with the status it documents
-// and with no other.
-func TestSuccessIsWhatTheDescriptionDocuments(t *testing.T) {
+func TestAnotherSuccessThanTheDocumentedOneCounts(t *testing.T) {
+	ctx := context.Background()
+	for name, c := range map[string]struct {
+		answer  http.HandlerFunc
+		decoded bool
+	}{
+		"200":                      {answering(200, "application/json", oneTag), true},
+		"202":                      {answering(202, "application/json; charset=utf-8", oneTag), true},
+		"JSON called text":         {answering(201, "text/plain", oneTag), true},
+		"a page":                   {answering(200, "text/html", "<html>Done</html>"), false},
+		"a page called JSON":       {answering(201, "application/json", "<html>Done</html>"), false},
+		"nothing":                  {answering(201, "application/json", ""), false},
+		"a body that breaks off":   {breakingOff(201, oneTag), false},
+		"JSON that is no object":   {answering(201, "application/json", `"ok"`), false},
+		"204 where a body belongs": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDouble(t, c.answer)
+			client := d.client(t, nil)
+			created, err := client.CreateTagWithResponse(ctx, &CreateTagParams{}, CreateTagRequest{Name: "web", Color: "#0A78C3"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if (created.JSON201 != nil) != c.decoded || c.decoded && created.JSON201.Data[0].TagId != 7 {
+				t.Errorf("decoded %+v, want an object: %v", created.JSON201, c.decoded)
+			}
+			if _, err := client.DeleteTagWithResponse(ctx, 7, &DeleteTagParams{}); err != nil {
+				t.Errorf("removal: %v", err)
+			}
+			if len(d.calls) != 2 {
+				t.Errorf("sent %s, want each call once", d.sent())
+			}
+		})
+	}
+}
+
+func breakingOff(status int, body string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+		w.WriteHeader(status)
+		fmt.Fprint(w, body[:len(body)/2])
+	}
+}
+
+// The log is where a wrong description shows, since the call itself succeeds.
+func TestAnotherSuccessThanTheDocumentedOneIsLogged(t *testing.T) {
+	for status, want := range map[int]int{200: 1, 201: 0} {
+		var log bytes.Buffer
+		ctx := tflogtest.RootLogger(context.Background(), &log)
+		d := newDouble(t, answering(status, "application/json", oneTag))
+		if _, err := d.client(t, nil).CreateTagWithResponse(ctx, &CreateTagParams{}, CreateTagRequest{Name: "web", Color: "#0A78C3"}); err != nil {
+			t.Fatal(err)
+		}
+		entries, err := tflogtest.MultilineJSONDecode(&log)
+		if err != nil || len(entries) != want {
+			t.Fatalf("%d: logged %v, %v; want %d entries", status, entries, err, want)
+		}
+		for _, entry := range entries {
+			if entry["@level"] != "warn" || entry["operation"] != "createTag" || entry["documented_status"] != 201.0 || entry["received_status"] != 200.0 {
+				t.Errorf("logged %v", entry)
+			}
+		}
+	}
+}
+
+func TestEveryOperationOfTheDescriptionIsFound(t *testing.T) {
 	var description struct {
 		Paths map[string]map[string]yaml.Node
 	}
@@ -229,29 +295,27 @@ func TestSuccessIsWhatTheDescriptionDocuments(t *testing.T) {
 		t.Fatal(err)
 	}
 	parameter := regexp.MustCompile(`\{[^}]+\}`)
-	operations := 0
+	seen := 0
 	for path, methods := range description.Paths {
 		for method, node := range methods {
-			var operation struct {
+			var described struct {
 				ID        string `yaml:"operationId"`
 				Responses map[string]yaml.Node
 			}
-			if err := node.Decode(&operation); err != nil {
+			if err := node.Decode(&described); err != nil {
 				t.Fatal(err)
 			}
-			operations++
+			seen++
 			for _, base := range []string{"", "/v1/a/proxy"} {
-				for _, status := range []int{200, 201, 202, 204, 302} {
-					_, want := operation.Responses[fmt.Sprint(status)]
-					req := httptest.NewRequest(strings.ToUpper(method), base+parameter.ReplaceAllString(path, "a%2Fb"), nil)
-					if got := documented(req, base, status); got != want {
-						t.Errorf("%s (%s %s) with %d: success = %v, want %v", operation.ID, method, req.URL.Path, status, got, want)
-					}
+				req := httptest.NewRequest(strings.ToUpper(method), base+parameter.ReplaceAllString(path, "a%2Fb"), nil)
+				got, ok := operationOf(req, base)
+				if _, documented := described.Responses[fmt.Sprint(got.success)]; !ok || got.id != described.ID || !documented {
+					t.Errorf("%s (%s %s) is taken for %+v", described.ID, method, req.URL.Path, got)
 				}
 			}
 		}
 	}
-	if operations != len(successOf) {
-		t.Errorf("%d operations in the description, %d in answers.gen.go; run `make generate`", operations, len(successOf))
+	if seen != len(operations) {
+		t.Errorf("%d operations in the description, %d in answers.gen.go; run `make generate`", seen, len(operations))
 	}
 }

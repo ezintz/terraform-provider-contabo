@@ -1,26 +1,34 @@
 package contabo
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"mime"
 	"net/http"
 	"strings"
+
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
-// documented reports whether status is the one the description gives for the
-// success of the operation req calls. base is the path the API is under.
-func documented(req *http.Request, base string, status int) bool {
+// operation is what the API description says about one call.
+type operation struct {
+	id      string
+	success int // the only status of a success it documents
+}
+
+// operationOf finds the operation req calls. base is the path the API is under.
+func operationOf(req *http.Request, base string) (operation, bool) {
 	call := strings.Split(req.Method+" "+strings.TrimPrefix(req.URL.EscapedPath(), strings.TrimSuffix(base, "/")), "/")
-	want, best := 0, -1
-	for operation, success := range successOf {
-		if literal := literalParts(strings.Split(operation, "/"), call); literal > best {
-			want, best = success, literal
+	var found operation
+	best := -1
+	for pattern, candidate := range operations {
+		if literal := literalParts(strings.Split(pattern, "/"), call); literal > best {
+			found, best = candidate, literal
 		}
 	}
-	if best < 0 {
-		return status >= 200 && status < 300
-	}
-	return status == want
+	return found, best >= 0
 }
 
 // literalParts counts the parts of a path that match an operation's word for word,
@@ -44,8 +52,12 @@ func literalParts(operation, call []string) int {
 
 // succeeded judges the last answer to a call. resp.Request is the request it
 // answers, which after a redirect is not req.
-func succeeded(req *http.Request, base string, resp *http.Response) bool {
-	if !documented(req, base, resp.StatusCode) {
+//
+// Every 2xx counts. The description names one status per operation, but nobody has
+// compared them with the real API, and an order that Contabo accepted must not be
+// lost over 200 where it says 201.
+func succeeded(req *http.Request, resp *http.Response) bool {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return false
 	}
 	if !fetchedElsewhere(req, resp) || resp.StatusCode == http.StatusNoContent {
@@ -55,6 +67,33 @@ func succeeded(req *http.Request, base string, resp *http.Response) bool {
 	// answer the description promises is taken for the result of the change.
 	kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	return kind == "application/json"
+}
+
+// prepare makes a success readable for the generated code, which decodes a body
+// only under the documented status and a JSON content type, and gives up on the
+// whole answer when the body is broken. What a change was answered with must not
+// decide whether the change counts, so for a change a body that is no JSON object
+// is handed on undecoded, and one that is, is decoded whatever its type says.
+// resp.Status keeps the status that was received.
+func (t *transport) prepare(req *http.Request, resp *http.Response) {
+	called, known := operationOf(req, t.basePath)
+	if known && resp.StatusCode != called.success {
+		tflog.Warn(req.Context(), "Contabo answered with another success than its API description documents", map[string]any{
+			"operation": called.id, "documented_status": called.success, "received_status": resp.StatusCode,
+		})
+		resp.StatusCode = called.success
+	}
+	if req.Method == http.MethodGet {
+		return
+	}
+	body, err := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	resp.Body = io.NopCloser(bytes.NewReader(body))
+	if err == nil && bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) && json.Valid(body) {
+		resp.Header.Set("Content-Type", "application/json")
+	} else {
+		resp.Header.Del("Content-Type")
+	}
 }
 
 // fetchedElsewhere reports whether resp answers the GET that a 303 turned the

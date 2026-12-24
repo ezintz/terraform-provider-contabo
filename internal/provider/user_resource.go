@@ -165,7 +165,7 @@ func (r *userResource) Create(ctx context.Context, req resource.CreateRequest, r
 		apiFailure(&resp.Diagnostics, "create the user", err)
 		return
 	}
-	created, err := one(reply.JSON201, func(e *contabo.CreateUserResponse) []contabo.CreateUserResponseData { return e.Data })
+	created, err := made(reply, reply.JSON201, func(e *contabo.CreateUserResponse) []contabo.CreateUserResponseData { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "create the user", err)
 		return

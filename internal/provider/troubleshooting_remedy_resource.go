@@ -88,7 +88,7 @@ func (r *remedyResource) Create(ctx context.Context, req resource.CreateRequest,
 		apiFailure(&resp.Diagnostics, "start the remedy", err)
 		return
 	}
-	started, err := one(reply.JSON201, func(e *contabo.ExtRemediesGetResponse) []contabo.ExtRemedyResponse { return e.Data })
+	started, err := made(reply, reply.JSON201, func(e *contabo.ExtRemediesGetResponse) []contabo.ExtRemedyResponse { return e.Data })
 	if err != nil {
 		apiFailure(&resp.Diagnostics, "start the remedy", err)
 		return
