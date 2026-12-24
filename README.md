@@ -108,7 +108,7 @@ Ctrl-C ends a wait early.
 
 ## Develop
 
-Needs Go and OpenTofu, nothing else: no Contabo account, and nothing is ordered.
+Needs Go, OpenTofu and jq, nothing else: no Contabo account, and nothing is ordered.
 
     make test        # every resource against a stand-in for Contabo, through the installed tofu
     make lint

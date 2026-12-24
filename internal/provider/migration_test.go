@@ -331,8 +331,12 @@ import {
 	}
 	write(w, "web", "")
 	w.run("init")
-	if out := w.follow("## 6. Check the plan"); !strings.Contains(out, "Plan: 1 to import, 0 to add, 0 to change, 0 to destroy.") {
+	out := w.follow("## 6. Check the plan")
+	if !strings.Contains(out, "Plan: 1 to import, 0 to add, 0 to change, 0 to destroy.") {
 		t.Fatalf("not an import without a change:\n%s", out)
+	}
+	if shown, want := importedFrom(out), map[string]string{"contabo_instance.web": strconv.FormatInt(id, 10)}; !maps.Equal(shown, want) {
+		t.Errorf("the commands of the guide show the imports %v, want %v\n%s", shown, want, out)
 	}
 	w.follow("## 7. Apply it")
 
@@ -371,14 +375,14 @@ import {
 	}
 }
 
-var importLine = regexp.MustCompile(`(?m)^\s*# (\S+) will be .*\n\s*# \(imported from "([^"]*)"\)$`)
+var importLine = regexp.MustCompile(`(?m)^(contabo_\S+) (\S+)$`)
 
-// importedFrom reads the addresses and ids off the lines that the grep of the
-// guide prints. The plan before it says the same, so only what follows it counts.
+// importedFrom reads the addresses and ids off the list that the guide's step 6
+// prints after the plan.
 func importedFrom(out string) map[string]string {
-	_, grepped, _ := strings.Cut(out, "tofu apply \""+planFile+"\"")
+	_, list, _ := strings.Cut(out, "tofu apply \""+planFile+"\"")
 	found := map[string]string{}
-	for _, line := range importLine.FindAllStringSubmatch(grepped, -1) {
+	for _, line := range importLine.FindAllStringSubmatch(list, -1) {
 		found[line[1]] = line[2]
 	}
 	return found

@@ -109,7 +109,7 @@ promised is reached, and takes its limit from a `timeouts` block
 
 ## Tests
 
-`make test` needs Go and OpenTofu and nothing else. No test may call Contabo.
+`make test` needs Go, OpenTofu and jq and nothing else. No test may call Contabo.
 
 Each test starts a stand-in with `fakeapi.New(t)` and runs real configurations
 against it through the installed `tofu`. The stand-in checks every request it
