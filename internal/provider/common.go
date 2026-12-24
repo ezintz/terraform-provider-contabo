@@ -76,10 +76,10 @@ func apiFailure(diags *diag.Diagnostics, doing string, err error) {
 
 // mayHaveActed reports whether Contabo may have done what a call asked for although
 // the call failed: the connection broke, or the answer came from a gateway or from
-// a fault in the middle of the work.
+// a fault in the middle of the work, or is one the API description does not know.
 func mayHaveActed(err error) bool {
 	var refused *contabo.APIError
-	return err != nil && (!errors.As(err, &refused) || refused.StatusCode >= 500)
+	return err != nil && (!errors.As(err, &refused) || refused.LeavesOpen())
 }
 
 // pollEvery is the pause between two looks at something Contabo is still

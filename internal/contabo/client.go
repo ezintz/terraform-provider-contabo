@@ -84,7 +84,8 @@ type Options struct {
 
 // New returns the generated client on top of a transport that logs in, adds
 // the request id Contabo demands, repeats calls that are safe to repeat and
-// turns every answer that is not a success into an *APIError.
+// turns every last answer that the description does not document as the success of
+// the call into an *APIError.
 func New(o Options) (*ClientWithResponses, error) {
 	if missing := o.Credentials.Missing(); len(missing) > 0 {
 		return nil, fmt.Errorf("contabo: no %s given", strings.Join(missing, ", "))
@@ -115,12 +116,21 @@ func New(o Options) (*ClientWithResponses, error) {
 	if base == "" {
 		base = DefaultBaseURL
 	}
+	if parsed, err := url.Parse(base); err == nil { // NewClientWithResponses reports the error
+		t.basePath = parsed.EscapedPath()
+	}
+	if t.http.CheckRedirect == nil {
+		following := *t.http
+		following.CheckRedirect = followRedirect
+		t.http = &following
+	}
 	return NewClientWithResponses(base, WithHTTPClient(t))
 }
 
 type transport struct {
 	creds       Credentials
 	tokenURL    string
+	basePath    string // of the API's address
 	userAgent   string
 	http        *http.Client
 	maxAttempts int
@@ -186,10 +196,10 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 			}
 			delay = backoff(attempt)
 
-		case resp.StatusCode < 400:
+		case succeeded(req, t.basePath, resp):
 			return resp, nil
 
-		case resp.StatusCode == http.StatusUnauthorized && !loggedInAgain:
+		case resp.StatusCode == http.StatusUnauthorized && !loggedInAgain && (!fetchedElsewhere(req, resp) || repeatable(req)):
 			// Contabo can end a session before the token's own deadline.
 			discard(resp)
 			t.forget(token)
@@ -199,7 +209,7 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 
 		default:
 			apiErr := readError(resp, req, requestID)
-			if !t.worthRepeating(req, resp.StatusCode) || attempt >= t.maxAttempts {
+			if !t.worthRepeating(req, resp) || attempt >= t.maxAttempts {
 				return nil, apiErr
 			}
 			delay, err = retryAfter(resp.Header, backoff(attempt))
@@ -218,10 +228,11 @@ func (t *transport) Do(req *http.Request) (*http.Response, error) {
 // leave open whether it acted, so only calls that are safe to run twice are:
 // repeating a POST could order a second server. A 500 comes from Contabo itself
 // and may follow a change made halfway, so after it only a GET is repeated.
-func (t *transport) worthRepeating(req *http.Request, status int) bool {
-	switch status {
+// A 429 to the GET that a 303 asked for says nothing about the write before it.
+func (t *transport) worthRepeating(req *http.Request, resp *http.Response) bool {
+	switch resp.StatusCode {
 	case http.StatusTooManyRequests:
-		return true
+		return !fetchedElsewhere(req, resp) || repeatable(req)
 	case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
 		return repeatable(req)
 	case http.StatusInternalServerError:
@@ -501,17 +512,26 @@ func loginRefused(status, code, description string) error {
 	return fmt.Errorf("contabo: login refused: %s%s", reason, hint)
 }
 
-// readError consumes the response.
+// readError consumes the response. What an unexpected success or a redirect
+// carries is left out: it is no error message and can hold a secret.
 func readError(resp *http.Response, req *http.Request, requestID string) *APIError {
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	_ = resp.Body.Close()
-	return &APIError{
-		StatusCode: resp.StatusCode,
-		Method:     req.Method,
-		Path:       req.URL.Path,
-		RequestID:  requestID,
-		Message:    errorMessage(body),
+	failure := &APIError{
+		StatusCode:       resp.StatusCode,
+		Method:           req.Method,
+		Path:             req.URL.Path,
+		RequestID:        requestID,
+		FetchedElsewhere: fetchedElsewhere(req, resp),
 	}
+	if resp.StatusCode >= 400 {
+		failure.Message = errorMessage(body)
+	}
+	if location, err := resp.Location(); err == nil && resp.StatusCode < 400 {
+		// Without the query, which can hold a token.
+		failure.Location = location.Scheme + "://" + location.Host + location.EscapedPath()
+	}
+	return failure
 }
 
 // errorMessage finds the text in an error body. Contabo has no single shape
