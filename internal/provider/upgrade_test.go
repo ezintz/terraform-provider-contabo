@@ -16,7 +16,7 @@ import (
 	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
 )
 
-var upgradeFrom = flag.String("upgrade-from", "", "released version, such as 0.1.0, whose state and configurations have to keep working; "+
+var upgradeFrom = flag.String("upgrade-from", "", "released version, such as 0.2.0, whose state and configurations have to keep working; "+
 	"it is downloaded from the OpenTofu registry")
 
 // actionFor names the changed argument in the error of a plan check, which else
