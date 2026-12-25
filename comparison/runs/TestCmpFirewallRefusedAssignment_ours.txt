@@ -1,0 +1,53 @@
+### create, assignment refused: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_firewall.f will be created
+      + created_date = (known after apply)
+      + customer_id  = (known after apply)
+      + id           = (known after apply)
+      + name         = "f"
+      + rules        = {
+          + inbound = []
+        }
+      + status       = "active"
+      + tenant_id    = (known after apply)
+      + updated_date = (known after apply)
+    }
+
+  # contabo_firewall_assignment.s will be created
+      + firewall_id = (known after apply)
+      + instance_id = 1001
+      + status      = (known after apply)
+    }
+
+Plan: 2 to add, 0 to change, 0 to destroy.
+contabo_firewall.f: Creating...
+contabo_firewall.f: Creation complete after 0s [id=b943b25a-c8b5-4570-9135-000000001002]
+contabo_firewall_assignment.s: Creating...
+
+Error: Could not put the server on the firewall
+
+  with contabo_firewall_assignment.s,
+  on main.tf line 5, in resource "contabo_firewall_assignment" "s":
+   5: resource "contabo_firewall_assignment" "s" {
+
+Contabo refused POST
+/v1/firewalls/b943b25a-c8b5-4570-9135-000000001002/instances/1001 with 403
+Forbidden: this account may not do that (request id
+496a5054-709f-4f2e-932b-498a8a5e2721)
+
+CALLS:
+  LOGIN
+  POST /v1/firewalls {"name":"f","rules":{"inbound":[]},"status":"active"}
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001002
+  POST /v1/firewalls/b943b25a-c8b5-4570-9135-000000001002/instances/1001
+
+### state: tofu state list -> exit 0
+contabo_firewall.f
+
+CALLS:
+  
+

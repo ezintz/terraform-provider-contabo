@@ -1,0 +1,178 @@
+### change user_data, Contabo refuses with 403: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons        = [] -> (known after apply)
+      ~ additional_ips = [] -> (known after apply)
+      + cancel_date    = (known after apply)
+      ~ cpu_cores      = 4 -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+        id             = 1001
+        name           = "vmd1001"
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ user_data      = (sensitive value)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (14 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [name=vmd1001]
+
+Warning: Server 1001 will be installed again and lose its data
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+The planned change takes effect only by installing the server again, which
+erases its disk.
+
+(and one more similar warning elsewhere)
+
+Error: Could not install the server again
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+Contabo refused PUT /v1/compute/instances/1001 with 403 Forbidden: this
+account may not do that (request id 8fd3852b-c5ae-4454-ae4c-2ea470789104)
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  GET /v1/compute/instances/1001
+  PUT /v1/compute/instances/1001 {"defaultUser":"admin","imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","rootPassword":12,"sshKeys":[11],"userData":"two"}
+
+### plan after the refusal: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons        = [] -> (known after apply)
+      ~ additional_ips = [] -> (known after apply)
+      + cancel_date    = (known after apply)
+      ~ cpu_cores      = 4 -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+        id             = 1001
+        name           = "vmd1001"
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ user_data      = (sensitive value)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (14 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+Warning: Server 1001 will be installed again and lose its data
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+The planned change takes effect only by installing the server again, which
+erases its disk.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+
+### rename, Contabo refuses with 403: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons        = [] -> (known after apply)
+      ~ additional_ips = [] -> (known after apply)
+      + cancel_date    = (known after apply)
+      ~ cpu_cores      = 4 -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      ~ display_name   = "a" -> "renamed"
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+        id             = 1001
+        name           = "vmd1001"
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ user_data      = (sensitive value)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (13 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [name=vmd1001]
+
+Warning: Server 1001 will be installed again and lose its data
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+The planned change takes effect only by installing the server again, which
+erases its disk.
+
+(and one more similar warning elsewhere)
+
+Error: Could not rename the server
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+Contabo refused PATCH /v1/compute/instances/1001 with 403 Forbidden: this
+account may not do that (request id 3a1f8c9d-3733-4e3b-92fe-a6e34f8c85fd)
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  PATCH /v1/compute/instances/1001 {"displayName":"renamed"}
+

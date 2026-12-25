@@ -1,0 +1,17 @@
+### data source by its required arguments: tofu apply -auto-approve -> exit 1
+data.contabo_firewall.f: Reading...
+
+Error: API error, status code: 404
+
+  with data.contabo_firewall.f,
+  on main.tf line 1, in data "contabo_firewall" "f":
+   1: data "contabo_firewall" "f" {
+
+API error, status code: 404, details: no such endpoint
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  GET /v1/firewalls/
+

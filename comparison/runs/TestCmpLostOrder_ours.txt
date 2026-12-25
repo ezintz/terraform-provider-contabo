@@ -1,0 +1,73 @@
+### order carried out, answer replaced by 502: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be created
+      + add_ons        = (known after apply)
+      + additional_ips = (known after apply)
+      + application_id = (known after apply)
+      + cancel_date    = (known after apply)
+      + cpu_cores      = (known after apply)
+      + created_date   = (known after apply)
+      + customer_id    = (known after apply)
+      + data_center    = (known after apply)
+      + default_user   = (known after apply)
+      + disk_mb        = (known after apply)
+      + display_name   = "a"
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+      + id             = (known after apply)
+      + image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb"
+      + ip_config      = (known after apply)
+      + mac_address    = (known after apply)
+      + name           = (known after apply)
+      + os_type        = (known after apply)
+      + power_state    = (known after apply)
+      + product_id     = "V153"
+      + product_name   = (known after apply)
+      + product_type   = (known after apply)
+      + ram_mb         = (known after apply)
+      + region         = "EU"
+      + region_name    = (known after apply)
+      + root_password  = 12
+      + ssh_keys       = [
+          + 11,
+        ]
+      + status         = (known after apply)
+      + stop_method    = "shutdown"
+      + tenant_id      = (known after apply)
+      + user_data      = (sensitive value)
+      + v_host_id      = (known after apply)
+      + v_host_name    = (known after apply)
+      + v_host_number  = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_instance.a: Creating...
+contabo_instance.a: Still creating... [10s elapsed]
+contabo_instance.a: Creation complete after 15s [name=vmd1001]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  POST /v1/compute/instances {"displayName":"a","imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","period":1,"productId":"V153","region":"EU","rootPassword":12,"sshKeys":[11],"userData":"one"}
+  GET /v1/compute/instances/audits
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+
+### apply again: tofu apply -auto-approve -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+

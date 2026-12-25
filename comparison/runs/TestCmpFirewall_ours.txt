@@ -1,0 +1,113 @@
+### create on one server: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_firewall.f will be created
+      + created_date = (known after apply)
+      + customer_id  = (known after apply)
+      + id           = (known after apply)
+      + name         = "f"
+      + rules        = {
+          + inbound = [
+              + {
+                  + action       = "accept"
+                  + dest_ports   = [
+                      + "22",
+                    ]
+                  + display_name = ""
+                  + protocol     = "tcp"
+                  + src_cidr     = {
+                      + ipv4 = [
+                          + "203.0.113.7/32",
+                        ]
+                      + ipv6 = []
+                    }
+                  + status       = "active"
+                },
+            ]
+        }
+      + status       = "active"
+      + tenant_id    = (known after apply)
+      + updated_date = (known after apply)
+    }
+
+  # contabo_firewall_assignment.s1001 will be created
+      + firewall_id = (known after apply)
+      + instance_id = 1001
+      + status      = (known after apply)
+    }
+
+Plan: 2 to add, 0 to change, 0 to destroy.
+contabo_firewall.f: Creating...
+contabo_firewall.f: Creation complete after 0s [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_firewall_assignment.s1001: Creating...
+contabo_firewall_assignment.s1001: Creation complete after 5s
+
+Apply complete! Resources: 2 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  POST /v1/firewalls {"name":"f","rules":{"inbound":[{"action":"accept","destPorts":["22"],"protocol":"tcp","srcCidr":{"ipv4":["203.0.113.7/32"],"ipv6":[]},"status":"active"}]},"status":"active"}
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+  POST /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003/instances/1001
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+
+### plan again: tofu plan -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+CALLS:
+  LOGIN
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+
+### add a second server: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_firewall_assignment.s1002 will be created
+      + firewall_id = "b943b25a-c8b5-4570-9135-000000001003"
+      + instance_id = 1002
+      + status      = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_firewall_assignment.s1002: Creating...
+contabo_firewall_assignment.s1002: Creation complete after 5s
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+  LOGIN
+  POST /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003/instances/1002
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+
+### plan when instances is a text: tofu plan -> exit 1
+
+Planning failed. OpenTofu encountered an error while generating this plan.
+
+
+Error: Could not read the firewall
+
+  with contabo_firewall.f,
+  on main.tf line 1, in resource "contabo_firewall" "f":
+   1: resource "contabo_firewall" "f" {
+
+the call was answered with a success (2xx), but the answer is not as Contabo
+describes it. If it was to change something, the change may have been made:
+json: cannot unmarshal string into Go struct field
+FindFirewallResponse.data.0.instances of type []contabo.InstanceDetails
+
+CALLS:
+  LOGIN
+  GET /v1/firewalls/b943b25a-c8b5-4570-9135-000000001003
+

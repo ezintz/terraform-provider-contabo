@@ -1,0 +1,47 @@
+### create, assignment refused: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_firewall.f will be created
+      + created_date = (known after apply)
+      + id           = (known after apply)
+      + instance_ids = [
+          + 1001,
+        ]
+      + name         = "f"
+      + status       = "active"
+
+      + instances_status (known after apply)
+
+      + rules {
+          + inbound (known after apply)
+        }
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_firewall.f: Creating...
+
+Error: API error, status code: 403
+
+  with contabo_firewall.f,
+  on main.tf line 1, in resource "contabo_firewall" "f":
+   1: resource "contabo_firewall" "f" {
+
+API error, status code: 403, details: this account may not do that
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/firewalls {"description":"","name":"f","rules":{"inbound":[]},"status":"active"}
+  GET /v1/compute/instances/1001
+  POST /v1/firewalls/b943b25a-c8b5-4570-9135-000000001002/instances/1001
+
+### state: tofu state list -> exit 0
+
+CALLS:
+  
+

@@ -1,0 +1,16 @@
+### data source of a server with an additional address: tofu apply -auto-approve -> exit 1
+data.contabo_instance.i: Reading...
+
+Error: Invalid address to set: []string{"additional_ips"}
+
+  with data.contabo_instance.i,
+  on main.tf line 1, in data "contabo_instance" "i":
+   1: data "contabo_instance" "i" {
+
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  GET /v1/compute/instances/1001
+

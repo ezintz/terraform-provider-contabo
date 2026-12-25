@@ -1,0 +1,215 @@
+### order: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be created
+      + additional_ips       = (known after apply)
+      + cpu_cores            = (known after apply)
+      + created_date         = (known after apply)
+      + default_user         = (known after apply)
+      + disk_mb              = (known after apply)
+      + display_name         = "a"
+      + error_message        = (known after apply)
+      + existing_instance_id = (known after apply)
+      + id                   = (known after apply)
+      + image_id             = "afecbb85-e2fc-46f0-9684-b46b1faf00bb"
+      + ip_config            = (known after apply)
+      + last_updated         = (known after apply)
+      + license              = (known after apply)
+      + mac_address          = (known after apply)
+      + name                 = (known after apply)
+      + os_type              = (known after apply)
+      + period               = (known after apply)
+      + product_id           = "V153"
+      + product_type         = (known after apply)
+      + ram_mb               = (known after apply)
+      + region               = "EU"
+      + root_password        = 12
+      + ssh_keys             = [
+          + 11,
+        ]
+      + status               = (known after apply)
+      + user_data            = "#cloud-config"
+      + v_host_id            = (known after apply)
+
+      + add_ons (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_instance.a: Creating...
+contabo_instance.a: Creation complete after 3s [id=1001]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/compute/instances {"defaultUser":"admin","displayName":"a","imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","period":1,"productId":"V153","region":"EU","rootPassword":12,"sshKeys":[11],"userData":"#cloud-config"}
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+
+### plan again: tofu plan -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+
+### change image only: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+        id             = "1001"
+      ~ image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb" -> "db1409d2-ed92-4f2f-978e-7b2fa4a1ec90"
+        name           = "vmd1001"
+        # (17 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [id=1001]
+contabo_instance.a: Modifications complete after 0s [id=1001]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  PUT /v1/compute/instances/1001 {"imageId":"db1409d2-ed92-4f2f-978e-7b2fa4a1ec90"}
+  GET /v1/compute/instances/1001
+
+### change product: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+        id             = "1001"
+        name           = "vmd1001"
+      ~ product_id     = "V153" -> "V157"
+      ~ ssh_keys       = [
+          + 11,
+        ]
+        # (16 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [id=1001]
+contabo_instance.a: Modifications complete after 0s [id=1001]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  LOGIN
+  PUT /v1/compute/instances/1001 {"imageId":"db1409d2-ed92-4f2f-978e-7b2fa4a1ec90","sshKeys":[11]}
+  GET /v1/compute/instances/1001
+
+### plan after product change: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+        id             = "1001"
+        name           = "vmd1001"
+      ~ product_id     = "V153" -> "V157"
+        # (17 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+
+### destroy: tofu destroy -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be destroyed
+  - resource "contabo_instance" "a" {
+      - additional_ips = [] -> null
+      - cpu_cores      = 4 -> null
+      - created_date   = "Tuesday, 01-Dec-26 09:30:00 UTC" -> null
+      - disk_mb        = 102400 -> null
+      - display_name   = "a" -> null
+      - id             = "1001" -> null
+      - image_id       = "db1409d2-ed92-4f2f-978e-7b2fa4a1ec90" -> null
+      - ip_config      = [
+          - {
+              - v4 = [
+                  - {
+                      - gateway      = "192.0.2.1"
+                      - ip           = "192.0.2.10"
+                      - netmask_cidr = 24
+                    },
+                ]
+              - v6 = [
+                  - {
+                      - gateway      = "fe80::1"
+                      - ip           = "2001:db8::10"
+                      - netmask_cidr = 64
+                    },
+                ]
+            },
+        ] -> null
+      - mac_address    = "00:50:56:00:00:01" -> null
+      - name           = "vmd1001" -> null
+      - os_type        = "Linux" -> null
+      - product_id     = "V153" -> null
+      - product_type   = "ssd" -> null
+      - ram_mb         = 8192 -> null
+      - region         = "EU" -> null
+      - root_password  = 12 -> null
+      - ssh_keys       = [
+          - 11,
+        ] -> null
+      - status         = "running" -> null
+      - user_data      = "#cloud-config" -> null
+      - v_host_id      = 73395 -> null
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.
+contabo_instance.a: Destroying... [id=1001]
+
+Error: Unexpected API error, no http response
+
+Unexpected API error, no http response
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  LOGIN
+

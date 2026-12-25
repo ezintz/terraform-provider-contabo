@@ -1,0 +1,110 @@
+### order: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_object_storage.o will be created
+      + cancel_date              = (known after apply)
+      + created_date             = (known after apply)
+      + customer_id              = (known after apply)
+      + data_center              = (known after apply)
+      + display_name             = "o"
+      + id                       = (known after apply)
+      + region                   = "EU"
+      + s3_tenant_id             = (known after apply)
+      + s3_url                   = (known after apply)
+      + status                   = (known after apply)
+      + tenant_id                = (known after apply)
+      + total_purchased_space_tb = 0.5
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_object_storage.o: Creating...
+contabo_object_storage.o: Creation complete after 0s [id=b9db60ec-7ecb-4b70-9d34-3c6825b013a0]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/object-storages {"displayName":"o","region":"EU","totalPurchasedSpaceTB":0.5}
+  GET /v1/object-storages/b9db60ec-7ecb-4b70-9d34-3c6825b013a0
+
+### plan again: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_object_storage.o will be updated in-place
+  ~ resource "contabo_object_storage" "o" {
+        id                       = "b9db60ec-7ecb-4b70-9d34-3c6825b013a0"
+      ~ region                   = "European Union" -> "EU"
+        # (9 unchanged attributes hidden)
+
+      - auto_scaling {
+          - size_limit_tb = 0 -> null
+          - state         = "disabled" -> null
+        }
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+  GET /v1/object-storages/b9db60ec-7ecb-4b70-9d34-3c6825b013a0
+
+### destroy: tofu destroy -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # contabo_object_storage.o will be destroyed
+  - resource "contabo_object_storage" "o" {
+      - created_date             = "Tuesday, 01-Dec-26 09:30:00 UTC" -> null
+      - customer_id              = "54321" -> null
+      - data_center              = "European Union 1" -> null
+      - display_name             = "o" -> null
+      - id                       = "b9db60ec-7ecb-4b70-9d34-3c6825b013a0" -> null
+      - region                   = "European Union" -> null
+      - s3_tenant_id             = "b9db60ec7ecb4b709d343c6825b013a0" -> null
+      - s3_url                   = "eu1-s3.contabo.com" -> null
+      - status                   = "READY" -> null
+      - tenant_id                = "DE" -> null
+      - total_purchased_space_tb = 0.5 -> null
+
+      - auto_scaling {
+          - size_limit_tb = 0 -> null
+          - state         = "disabled" -> null
+        }
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.
+contabo_object_storage.o: Destroying... [id=b9db60ec-7ecb-4b70-9d34-3c6825b013a0]
+
+Error: Unexpected API error, no http response
+
+Unexpected API error, no http response
+
+CALLS:
+  LOGIN
+  GET /v1/object-storages/b9db60ec-7ecb-4b70-9d34-3c6825b013a0
+  LOGIN
+  LOGIN
+
+### state: tofu state list -> exit 0
+contabo_object_storage.o
+
+CALLS:
+  
+

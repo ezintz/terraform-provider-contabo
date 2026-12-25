@@ -155,6 +155,30 @@ empty and the state unchanged; anything else is what users would see after
 raising the version. An argument with a default is also left out of one entry, and
 an argument whose change makes a new object is changed in `planChanges`. After a release, set `UPGRADE_FROM` in the Makefile to it.
 
+## A release
+
+The text of a release is `release-notes/<tag>.md`, for example
+`release-notes/v0.2.0.md`. It is merged to `main` before the tag is pushed: the release
+workflow takes it from the tagged commit and stops at once when it is missing or empty.
+Nothing is made from the commit messages.
+
+- Write for somebody who uses the provider. Begin with what they have to do or to know
+  before raising the version, then say what is new and what is fixed, with the number of
+  the pull request.
+- Say what was checked against the real API and what was not, and keep it in agreement
+  with the note at the top of README.md.
+- Put each paragraph and each list item on one line. GitHub shows a line break in the text
+  of a release as one.
+- Link files with their full address at the tag
+  (`https://github.com/ezintz/terraform-provider-contabo/blob/v0.2.0/…`). A relative link
+  leads nowhere from a release.
+
+The job `release-dry-run` builds the release of the newest notes in `release-notes/` on
+every pull request, without publishing it.
+
+`comparison/` holds the comparison with Contabo's own provider at the versions it names.
+It is not brought up to date with each release.
+
 ## Before a commit
 
     make test

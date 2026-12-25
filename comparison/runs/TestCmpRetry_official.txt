@@ -1,0 +1,51 @@
+### 429 with Retry-After: 2 to the first create: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_tag.t will be created
+      + color = "#0A78C3"
+      + id    = (known after apply)
+      + name  = "t"
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_tag.t: Creating...
+
+Error: API error, status code: 429
+
+  with contabo_tag.t,
+  on main.tf line 1, in resource "contabo_tag" "t":
+   1: resource "contabo_tag" "t" {
+
+API error, status code: 429, details: Too many requests
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/tags {"color":"#0A78C3","name":"t"}
+
+### 502 to the first read: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_tag.t will be created
+      + color = "#0A78C3"
+      + id    = (known after apply)
+      + name  = "t"
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+

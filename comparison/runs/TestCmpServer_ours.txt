@@ -1,0 +1,276 @@
+### order: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be created
+      + add_ons        = (known after apply)
+      + additional_ips = (known after apply)
+      + application_id = (known after apply)
+      + cancel_date    = (known after apply)
+      + cpu_cores      = (known after apply)
+      + created_date   = (known after apply)
+      + customer_id    = (known after apply)
+      + data_center    = (known after apply)
+      + default_user   = (known after apply)
+      + disk_mb        = (known after apply)
+      + display_name   = "a"
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+      + id             = (known after apply)
+      + image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb"
+      + ip_config      = (known after apply)
+      + mac_address    = (known after apply)
+      + name           = (known after apply)
+      + os_type        = (known after apply)
+      + power_state    = (known after apply)
+      + product_id     = "V153"
+      + product_name   = (known after apply)
+      + product_type   = (known after apply)
+      + ram_mb         = (known after apply)
+      + region         = "EU"
+      + region_name    = (known after apply)
+      + root_password  = 12
+      + ssh_keys       = [
+          + 11,
+        ]
+      + status         = (known after apply)
+      + stop_method    = "shutdown"
+      + tenant_id      = (known after apply)
+      + user_data      = (sensitive value)
+      + v_host_id      = (known after apply)
+      + v_host_name    = (known after apply)
+      + v_host_number  = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_instance.a: Creating...
+contabo_instance.a: Still creating... [10s elapsed]
+contabo_instance.a: Creation complete after 15s [name=vmd1001]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  POST /v1/compute/instances {"displayName":"a","imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","period":1,"productId":"V153","region":"EU","rootPassword":12,"sshKeys":[11],"userData":"#cloud-config"}
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+
+### plan again: tofu plan -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+
+### change image only: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons        = [] -> (known after apply)
+      ~ additional_ips = [] -> (known after apply)
+      + cancel_date    = (known after apply)
+      ~ cpu_cores      = 4 -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+        id             = 1001
+      ~ image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb" -> "db1409d2-ed92-4f2f-978e-7b2fa4a1ec90"
+        name           = "vmd1001"
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (14 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [name=vmd1001]
+contabo_instance.a: Modifications complete after 5s [name=vmd1001]
+
+Warning: Server 1001 will be installed again and lose its data
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+The planned change takes effect only by installing the server again, which
+erases its disk.
+
+(and one more similar warning elsewhere)
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  GET /v1/compute/instances/1001
+  PUT /v1/compute/instances/1001 {"defaultUser":"admin","imageId":"db1409d2-ed92-4f2f-978e-7b2fa4a1ec90","rootPassword":12,"sshKeys":[11],"userData":"#cloud-config"}
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+
+### change product: tofu apply -auto-approve -> exit 0
+ted_date   = "2026-12-01T09:30:00Z" -> (known after apply)
+      ~ customer_id    = "54321" -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ default_user   = "admin" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+      ~ id             = 1001 -> (known after apply)
+      ~ ip_config      = {
+          ~ v4 = {
+              ~ gateway      = "192.0.2.1" -> (known after apply)
+              ~ ip           = "192.0.2.10" -> (known after apply)
+              ~ netmask_cidr = 24 -> (known after apply)
+            } -> (known after apply)
+          ~ v6 = {
+              ~ gateway      = "fe80::1" -> (known after apply)
+              ~ ip           = "2001:db8::10" -> (known after apply)
+              ~ netmask_cidr = 64 -> (known after apply)
+            } -> (known after apply)
+        } -> (known after apply)
+      ~ mac_address    = "00:50:56:00:00:01" -> (known after apply)
+      ~ name           = "vmd1001" -> (known after apply)
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ power_state    = "running" -> (known after apply)
+      ~ product_id     = "V153" -> "V157" # forces replacement
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ tenant_id      = "DE" -> (known after apply)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (7 unchanged attributes hidden)
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+contabo_instance.a: Destroying... [name=vmd1001]
+contabo_instance.a: Destruction complete after 0s
+contabo_instance.a: Creating...
+contabo_instance.a: Still creating... [10s elapsed]
+contabo_instance.a: Creation complete after 15s [name=vmd1007]
+
+Warning: Server 1001 will be cancelled and another one ordered
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+Contabo cannot change [product_id] of an existing server. The new server has
+other addresses and an empty disk, and the old one costs money until the end
+of its term.
+
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  POST /v1/compute/instances/1001/cancel {}
+  POST /v1/compute/instances {"displayName":"a","imageId":"db1409d2-ed92-4f2f-978e-7b2fa4a1ec90","period":1,"productId":"V157","region":"EU","rootPassword":12,"sshKeys":[11],"userData":"#cloud-config"}
+  GET /v1/compute/instances/1007
+  GET /v1/compute/instances/1007
+  GET /v1/compute/instances/1007
+  GET /v1/compute/instances/1007
+
+### plan after product change: tofu plan -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1007
+
+### destroy: tofu destroy -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be destroyed
+  - resource "contabo_instance" "a" {
+      - add_ons        = [] -> null
+      - additional_ips = [] -> null
+      - cpu_cores      = 4 -> null
+      - created_date   = "2026-12-01T09:30:00Z" -> null
+      - customer_id    = "54321" -> null
+      - data_center    = "European Union 1" -> null
+      - default_user   = "admin" -> null
+      - disk_mb        = 102400 -> null
+      - display_name   = "a" -> null
+      - id             = 1007 -> null
+      - image_id       = "db1409d2-ed92-4f2f-978e-7b2fa4a1ec90" -> null
+      - ip_config      = {
+          - v4 = {
+              - gateway      = "192.0.2.1" -> null
+              - ip           = "192.0.2.10" -> null
+              - netmask_cidr = 24 -> null
+            } -> null
+          - v6 = {
+              - gateway      = "fe80::1" -> null
+              - ip           = "2001:db8::10" -> null
+              - netmask_cidr = 64 -> null
+            } -> null
+        } -> null
+      - mac_address    = "00:50:56:00:00:01" -> null
+      - name           = "vmd1007" -> null
+      - os_type        = "Linux" -> null
+      - power_state    = "running" -> null
+      - product_id     = "V157" -> null
+      - product_name   = "Cloud VPS 4" -> null
+      - product_type   = "ssd" -> null
+      - ram_mb         = 8192 -> null
+      - region         = "EU" -> null
+      - region_name    = "European Union" -> null
+      - root_password  = 12 -> null
+      - ssh_keys       = [
+          - 11,
+        ] -> null
+      - status         = "running" -> null
+      - stop_method    = "shutdown" -> null
+      - tenant_id      = "DE" -> null
+      - user_data      = (sensitive value) -> null
+      - v_host_id      = 73395 -> null
+      - v_host_name    = "m1001" -> null
+      - v_host_number  = 1001 -> null
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.
+contabo_instance.a: Destroying... [name=vmd1007]
+contabo_instance.a: Destruction complete after 0s
+
+Destroy complete! Resources: 1 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1007
+  LOGIN
+  POST /v1/compute/instances/1007/cancel {}
+

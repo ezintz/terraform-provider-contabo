@@ -1,0 +1,18 @@
+### plan after the tag was deleted elsewhere: tofu plan -> exit 1
+
+Planning failed. OpenTofu encountered an error while generating this plan.
+
+
+Error: API error, status code: 404
+
+  with contabo_tag.t,
+  on main.tf line 13, in resource "contabo_tag" "t":
+  13: resource "contabo_tag" "t" {
+
+API error, status code: 404, details: Tag 1001 not found
+
+CALLS:
+  LOGIN
+  GET /v1/tags/1001
+  GET /v1/compute/instances/1002
+

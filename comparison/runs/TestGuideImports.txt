@@ -1,0 +1,451 @@
+### import: tofu plan -> exit 0, add-on orders sent 0
+contabo_object_storage.o: Preparing import... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_private_network.n: Preparing import... [id=1002]
+contabo_instance.a: Preparing import... [id=1001]
+contabo_firewall.f: Preparing import... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_object_storage.o: Refreshing state... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_private_network.n: Refreshing state...
+contabo_firewall.f: Refreshing state... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_instance.a: Refreshing state...
+contabo_private_network_assignment.n: Preparing import... [id=1002/1001]
+contabo_private_network_assignment.n: Refreshing state...
+
+OpenTofu used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_firewall.f will be updated in-place
+  # (imported from "b943b25a-c8b5-4570-9135-000000001003")
+  ~ resource "contabo_firewall" "f" {
+        created_date = "2026-12-01T09:30:00Z"
+        customer_id  = "54321"
+        id           = "b943b25a-c8b5-4570-9135-000000001003"
+        name         = "f"
+      ~ rules        = {
+          ~ inbound = [
+              ~ {
+                    action       = "accept"
+                  ~ dest_ports   = [
+                      - "22",
+                      - "9000",
+                        "8080",
+                      + "22",
+                        "443",
+                      + "9000",
+                    ]
+                    display_name = ""
+                    protocol     = "tcp"
+                    src_cidr     = {
+                        ipv4 = [
+                            "203.0.113.0/24",
+                            "198.51.100.0/24",
+                            "192.0.2.0/24",
+                        ]
+                        ipv6 = []
+                    }
+                    status       = "active"
+                },
+              + {
+                  + action       = "accept"
+                  + dest_ports   = [
+                      + "25",
+                    ]
+                  + display_name = ""
+                  + protocol     = "tcp"
+                  + src_cidr     = {
+                      + ipv4 = [
+                          + "0.0.0.0/0",
+                        ]
+                      + ipv6 = []
+                    }
+                  + status       = "active"
+                },
+            ]
+        }
+        status       = "active"
+        tenant_id    = "DE"
+      ~ updated_date = "2026-12-01T09:30:00Z" -> (known after apply)
+    }
+
+  # contabo_instance.a will be imported
+  # (imported from "1001")
+    resource "contabo_instance" "a" {
+        add_ons        = [
+            {
+                id       = 1477
+                quantity = 1
+            },
+        ]
+        additional_ips = []
+        cpu_cores      = 4
+        created_date   = "2026-12-01T09:30:00Z"
+        customer_id    = "54321"
+        data_center    = "European Union 1"
+        default_user   = "admin"
+        disk_mb        = 102400
+        display_name   = "a"
+        id             = 1001
+        image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb"
+        ip_config      = {
+            v4 = {
+                gateway      = "192.0.2.1"
+                ip           = "192.0.2.10"
+                netmask_cidr = 24
+            }
+            v6 = {
+                gateway      = "fe80::1"
+                ip           = "2001:db8::10"
+                netmask_cidr = 64
+            }
+        }
+        mac_address    = "00:50:56:00:00:01"
+        name           = "vmd1001"
+        os_type        = "Linux"
+        power_state    = "running"
+        product_id     = "V153"
+        product_name   = "Cloud VPS 4"
+        product_type   = "ssd"
+        ram_mb         = 8192
+        region         = "EU"
+        region_name    = "European Union"
+        status         = "running"
+        stop_method    = "shutdown"
+        tenant_id      = "DE"
+        v_host_id      = 73395
+        v_host_name    = "m1001"
+        v_host_number  = 1001
+    }
+
+  # contabo_object_storage.o will be imported
+  # (imported from "bf84a1fc-0504-46b8-b562-aad8d4907fa3")
+    resource "contabo_object_storage" "o" {
+        created_date               = "2026-12-01T09:30:00Z"
+        current_purchased_space_tb = 0.5
+        customer_id                = "54321"
+        data_center                = "European Union 1"
+        display_name               = "o"
+        id                         = "bf84a1fc-0504-46b8-b562-aad8d4907fa3"
+        region                     = "EU"
+        region_name                = "European Union"
+        s3_tenant_id               = "bf84a1fc050446b8b562aad8d4907fa3"
+        s3_url                     = "eu1-s3.contabo.com"
+        status                     = "READY"
+        tenant_id                  = "DE"
+        total_purchased_space_tb   = 0.5
+    }
+
+  # contabo_private_network.n will be imported
+  # (imported from "1002")
+    resource "contabo_private_network" "n" {
+        available_ips = 1021
+        cidr          = "10.0.0.0/22"
+        created_date  = "2026-12-01T09:30:00Z"
+        customer_id   = "54321"
+        data_center   = "European Union 1"
+        id            = 1002
+        name          = "n"
+        region        = "EU"
+        region_name   = "European Union"
+        tenant_id     = "DE"
+    }
+
+  # contabo_private_network_assignment.n will be imported
+  # (imported from "1002/1001")
+    resource "contabo_private_network_assignment" "n" {
+        instance_id        = 1001
+        private_ips        = [
+            "10.0.0.2",
+        ]
+        private_network_id = 1002
+        status             = "reinstall"
+    }
+
+Plan: 5 to import, 0 to add, 1 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+Note: You didn't use the -out option to save this plan, so OpenTofu can't
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+### import: tofu apply -auto-approve -> exit 0, add-on orders sent 0
+contabo_private_network.n: Preparing import... [id=1002]
+contabo_instance.a: Preparing import... [id=1001]
+contabo_object_storage.o: Preparing import... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_firewall.f: Preparing import... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_private_network.n: Refreshing state...
+contabo_firewall.f: Refreshing state... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_object_storage.o: Refreshing state... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_instance.a: Refreshing state...
+contabo_private_network_assignment.n: Preparing import... [id=1002/1001]
+contabo_private_network_assignment.n: Refreshing state...
+
+OpenTofu used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_firewall.f will be updated in-place
+  # (imported from "b943b25a-c8b5-4570-9135-000000001003")
+  ~ resource "contabo_firewall" "f" {
+        created_date = "2026-12-01T09:30:00Z"
+        customer_id  = "54321"
+        id           = "b943b25a-c8b5-4570-9135-000000001003"
+        name         = "f"
+      ~ rules        = {
+          ~ inbound = [
+              ~ {
+                    action       = "accept"
+                  ~ dest_ports   = [
+                      - "22",
+                      - "9000",
+                        "8080",
+                      + "22",
+                        "443",
+                      + "9000",
+                    ]
+                    display_name = ""
+                    protocol     = "tcp"
+                    src_cidr     = {
+                        ipv4 = [
+                            "203.0.113.0/24",
+                            "198.51.100.0/24",
+                            "192.0.2.0/24",
+                        ]
+                        ipv6 = []
+                    }
+                    status       = "active"
+                },
+              + {
+                  + action       = "accept"
+                  + dest_ports   = [
+                      + "25",
+                    ]
+                  + display_name = ""
+                  + protocol     = "tcp"
+                  + src_cidr     = {
+                      + ipv4 = [
+                          + "0.0.0.0/0",
+                        ]
+                      + ipv6 = []
+                    }
+                  + status       = "active"
+                },
+            ]
+        }
+        status       = "active"
+        tenant_id    = "DE"
+      ~ updated_date = "2026-12-01T09:30:00Z" -> (known after apply)
+    }
+
+  # contabo_instance.a will be imported
+  # (imported from "1001")
+    resource "contabo_instance" "a" {
+        add_ons        = [
+            {
+                id       = 1477
+                quantity = 1
+            },
+        ]
+        additional_ips = []
+        cpu_cores      = 4
+        created_date   = "2026-12-01T09:30:00Z"
+        customer_id    = "54321"
+        data_center    = "European Union 1"
+        default_user   = "admin"
+        disk_mb        = 102400
+        display_name   = "a"
+        id             = 1001
+        image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb"
+        ip_config      = {
+            v4 = {
+                gateway      = "192.0.2.1"
+                ip           = "192.0.2.10"
+                netmask_cidr = 24
+            }
+            v6 = {
+                gateway      = "fe80::1"
+                ip           = "2001:db8::10"
+                netmask_cidr = 64
+            }
+        }
+        mac_address    = "00:50:56:00:00:01"
+        name           = "vmd1001"
+        os_type        = "Linux"
+        power_state    = "running"
+        product_id     = "V153"
+        product_name   = "Cloud VPS 4"
+        product_type   = "ssd"
+        ram_mb         = 8192
+        region         = "EU"
+        region_name    = "European Union"
+        status         = "running"
+        stop_method    = "shutdown"
+        tenant_id      = "DE"
+        v_host_id      = 73395
+        v_host_name    = "m1001"
+        v_host_number  = 1001
+    }
+
+  # contabo_object_storage.o will be imported
+  # (imported from "bf84a1fc-0504-46b8-b562-aad8d4907fa3")
+    resource "contabo_object_storage" "o" {
+        created_date               = "2026-12-01T09:30:00Z"
+        current_purchased_space_tb = 0.5
+        customer_id                = "54321"
+        data_center                = "European Union 1"
+        display_name               = "o"
+        id                         = "bf84a1fc-0504-46b8-b562-aad8d4907fa3"
+        region                     = "EU"
+        region_name                = "European Union"
+        s3_tenant_id               = "bf84a1fc050446b8b562aad8d4907fa3"
+        s3_url                     = "eu1-s3.contabo.com"
+        status                     = "READY"
+        tenant_id                  = "DE"
+        total_purchased_space_tb   = 0.5
+    }
+
+  # contabo_private_network.n will be imported
+  # (imported from "1002")
+    resource "contabo_private_network" "n" {
+        available_ips = 1021
+        cidr          = "10.0.0.0/22"
+        created_date  = "2026-12-01T09:30:00Z"
+        customer_id   = "54321"
+        data_center   = "European Union 1"
+        id            = 1002
+        name          = "n"
+        region        = "EU"
+        region_name   = "European Union"
+        tenant_id     = "DE"
+    }
+
+  # contabo_private_network_assignment.n will be imported
+  # (imported from "1002/1001")
+    resource "contabo_private_network_assignment" "n" {
+        instance_id        = 1001
+        private_ips        = [
+            "10.0.0.2",
+        ]
+        private_network_id = 1002
+        status             = "reinstall"
+    }
+
+Plan: 5 to import, 0 to add, 1 to change, 0 to destroy.
+contabo_private_network.n: Importing... [id=1002]
+contabo_private_network.n: Import complete [id=1002]
+contabo_object_storage.o: Importing... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_object_storage.o: Import complete [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_firewall.f: Importing... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_firewall.f: Import complete [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_instance.a: Importing... [id=1001]
+contabo_instance.a: Import complete [id=1001]
+contabo_private_network_assignment.n: Importing... [id=1002/1001]
+contabo_private_network_assignment.n: Import complete [id=1002/1001]
+contabo_firewall.f: Modifying... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_firewall.f: Modifications complete after 0s [id=b943b25a-c8b5-4570-9135-000000001003]
+
+Apply complete! Resources: 5 imported, 0 added, 1 changed, 0 destroyed.
+
+### rename: tofu apply -auto-approve -> exit 0, add-on orders sent 0
+contabo_private_network.n: Refreshing state... [name=n]
+contabo_firewall.f: Refreshing state... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_object_storage.o: Refreshing state... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_instance.a: Refreshing state... [name=vmd1001]
+contabo_private_network_assignment.n: Refreshing state...
+
+OpenTofu used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons        = [
+          - {
+              - id       = 1477 -> null
+              - quantity = 1 -> null
+            },
+        ] -> (known after apply)
+      ~ additional_ips = [] -> (known after apply)
+      + cancel_date    = (known after apply)
+      ~ cpu_cores      = 4 -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      ~ display_name   = "a" -> "b"
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+        id             = 1001
+        name           = "vmd1001"
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (11 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [name=vmd1001]
+contabo_instance.a: Modifications complete after 0s [name=vmd1001]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+### write down the add-on the official provider had ordered: tofu apply -auto-approve -> exit 0, add-on orders sent 1
+contabo_private_network.n: Refreshing state... [name=n]
+contabo_object_storage.o: Refreshing state... [id=bf84a1fc-0504-46b8-b562-aad8d4907fa3]
+contabo_firewall.f: Refreshing state... [id=b943b25a-c8b5-4570-9135-000000001003]
+contabo_instance.a: Refreshing state... [name=vmd1001]
+contabo_private_network_assignment.n: Refreshing state...
+
+OpenTofu used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons                   = [
+          - {
+              - id       = 1477 -> null
+              - quantity = 1 -> null
+            },
+        ] -> (known after apply)
+      ~ additional_ips            = [] -> (known after apply)
+      + cancel_date               = (known after apply)
+      ~ cpu_cores                 = 4 -> (known after apply)
+      ~ data_center               = "European Union 1" -> (known after apply)
+      ~ disk_mb                   = 102400 -> (known after apply)
+      + error_message             = (known after apply)
+      + gpu_model                 = (known after apply)
+      + gpu_vendor                = (known after apply)
+        id                        = 1001
+        name                      = "vmd1001"
+      ~ os_type                   = "Linux" -> (known after apply)
+      + private_networking_add_on = true
+      ~ product_name              = "Cloud VPS 4" -> (known after apply)
+      ~ product_type              = "ssd" -> (known after apply)
+      ~ ram_mb                    = 8192 -> (known after apply)
+      ~ region_name               = "European Union" -> (known after apply)
+      ~ status                    = "running" -> (known after apply)
+      ~ v_host_id                 = 73395 -> (known after apply)
+      ~ v_host_name               = "m1001" -> (known after apply)
+      ~ v_host_number             = 1001 -> (known after apply)
+        # (12 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [name=vmd1001]
+contabo_instance.a: Modifications complete after 0s [name=vmd1001]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+

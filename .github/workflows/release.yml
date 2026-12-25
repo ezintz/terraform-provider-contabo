@@ -1,6 +1,7 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 runs all of CI on the tagged commit. Only if that
+# Pushing a tag such as v0.2.0 looks for its text, release-notes/v0.2.0.md, and
+# runs all of CI on the tagged commit. Only if that
 # passes, it builds the plugin for every platform, signs the checksum file and
 # publishes a GitHub release. The OpenTofu registry reads releases from there by
 # itself; nothing is uploaded to it.
@@ -17,7 +18,18 @@ permissions:
   contents: read
 
 jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          if ! grep -q '[^[:space:]]' "release-notes/$GITHUB_REF_NAME.md"; then
+            echo "::error::release-notes/$GITHUB_REF_NAME.md is missing or empty in the tagged commit. Delete the tag, merge the notes to main and tag that commit."
+            exit 1
+          fi
+
   verify:
+    needs: notes
     uses: ./.github/workflows/ci.yml
 
   release:
@@ -29,7 +41,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # the changelog is written from the commits since the last tag
+          fetch-depth: 0 # goreleaser looks for the tag before this one
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -41,7 +53,7 @@ jobs:
       - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.7
-          args: release --clean
+          args: release --clean --release-notes=release-notes/${{ github.ref_name }}.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
