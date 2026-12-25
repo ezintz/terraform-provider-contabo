@@ -6,7 +6,7 @@ An OpenTofu provider for Contabo's API (servers, network, DNS, domains, object s
 built and tested for OpenTofu 1.11 and later only: write `tofu` and "OpenTofu", never Terraform, in docs,
 messages and examples (`make docs` fails when a generated page sends readers to Terraform).
 
-The conventions for resources, names, secrets, commands and tests are in CONTRIBUTING.md, loaded here:
+The conventions for resources, names, secrets, commands, tests, commit messages and versions are in CONTRIBUTING.md, loaded here:
 
 @CONTRIBUTING.md
 
@@ -88,8 +88,3 @@ README.md says which objects have been tried on the real API. Update that when i
 
 Pushing a tag that starts with `v` publishes a signed release, which the OpenTofu registry picks up. Its text,
 `release-notes/<tag>.md`, has to be on `main` before.
-
-## Commits
-
-The subject is a plain imperative sentence without a prefix. The body says why, what was seen, and what was
-tested with which result.
