@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
     # By default only modules named in the code are raised. The ones behind
     # them, such as grpc and golang.org/x/net, are in the plugin as well.
     allow:
@@ -15,6 +18,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
       actions:
         patterns: ["*"]
