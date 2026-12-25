@@ -6,8 +6,8 @@ networks, object storage, DNS, domains, users and roles.
 
 > **An early release.** The provider is in the OpenTofu registry as
 > [`ezintz/contabo`](https://search.opentofu.org/provider/ezintz/contabo/latest);
-> [release-notes/](release-notes/) says what is new in each version. Every one of the 163 operations of Contabo's API is
-> called by a resource, a data source or an ephemeral resource
+> [release-notes/](release-notes/) says what is new in each version. Every one of
+> the 163 operations of Contabo's API is called by a resource, a data source or an ephemeral resource
 > ([api/coverage.md](api/coverage.md) lists which), and each is tested against a
 > stand-in that checks requests and answers against Contabo's API description.
 >
