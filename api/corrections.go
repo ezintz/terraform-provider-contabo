@@ -104,6 +104,9 @@ var corrections = []correction{
 const keepGoType = "x-go-type-skip-optional-pointer"
 
 func nullable(schema, property *yaml.Node, field string) error {
+	if already := value(property, "nullable"); already != nil && already.Value == "true" {
+		return fmt.Errorf("is nullable already")
+	}
 	set(property, "nullable", "true", "!!bool")
 	// A field that may be missing is a pointer already and stays one.
 	if required := value(schema, "required"); required != nil {
@@ -132,6 +135,9 @@ func optional(schema, property *yaml.Node, field string) error {
 }
 
 func text(_, property *yaml.Node, _ string) error {
+	if already := value(property, "type"); already != nil && already.Value == "string" {
+		return fmt.Errorf("is a text already")
+	}
 	set(property, "type", "string", "!!str")
 	remove(property, "format")
 	return nil
