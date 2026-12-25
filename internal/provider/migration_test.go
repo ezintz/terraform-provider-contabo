@@ -584,6 +584,9 @@ func TestMigrationRefusesOldArguments(t *testing.T) {
 	} {
 		w.write("main.tf", head+c.config)
 		out, code := w.try("validate")
+		if code == 0 { // OpenTofu 1.11 finds some of them only here
+			out, code = w.try("plan")
+		}
 		if code == 0 || !regexp.MustCompile(c.seen).MatchString(strings.Join(strings.Fields(out), " ")) {
 			t.Errorf("%s: exit code %d, want an error with %q\n%s", c.what, code, c.seen, out)
 		}
