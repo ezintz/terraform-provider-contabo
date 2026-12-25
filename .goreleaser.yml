@@ -55,9 +55,6 @@ release:
     - glob: registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
 
-changelog:
-  use: git
-  abbrev: 7
-  filters:
-    exclude:
-      - "^Merge "
+# There is no changelog section on purpose: the text of a release is
+# release-notes/<tag>.md, which the workflows pass with --release-notes, and
+# `changelog: disable` would drop that text as well.

@@ -1,0 +1,82 @@
+### create: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance_snapshot.s will be created
+      + auto_delete_date = (known after apply)
+      + created_date     = (known after apply)
+      + description      = "first"
+      + id               = (known after apply)
+      + image_id         = (known after apply)
+      + image_name       = (known after apply)
+      + instance_id      = 1001
+      + name             = "one"
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_instance_snapshot.s: Creating...
+contabo_instance_snapshot.s: Creation complete after 0s [id=snap1002]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/compute/instances/1001/snapshots {"description":"first","name":"one"}
+  GET /v1/compute/instances/1001/snapshots/snap1002
+
+### read with data source: tofu apply -auto-approve -> exit 1
+data.contabo_instance_snapshot.d: Reading...
+
+Planning failed. OpenTofu encountered an error while generating this plan.
+
+
+Error: instance_id: '' expected type 'string', got unconvertible type 'int64', value: '1001'
+
+  with data.contabo_instance_snapshot.d,
+  on main.tf line 6, in data "contabo_instance_snapshot" "d":
+   6: data "contabo_instance_snapshot" "d" {
+
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001/snapshots/snap1002
+  GET /v1/compute/instances/1001/snapshots/snap1002
+
+### change description: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance_snapshot.s will be updated in-place
+  ~ resource "contabo_instance_snapshot" "s" {
+      ~ description      = "first" -> "second"
+        id               = "snap1002"
+        name             = "one"
+        # (5 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance_snapshot.s: Modifying... [id=snap1002]
+
+Error: Plugin did not respond
+
+  with contabo_instance_snapshot.s,
+  on main.tf line 1, in resource "contabo_instance_snapshot" "s":
+   1: resource "contabo_instance_snapshot" "s" {
+
+The plugin encountered an error, and failed to respond to the
+plugin.(*GRPCProvider).ApplyResourceChange call. The plugin logs may contain
+more details.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001/snapshots/snap1002
+  LOGIN
+

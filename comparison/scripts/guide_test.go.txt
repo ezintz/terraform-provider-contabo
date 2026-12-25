@@ -1,0 +1,163 @@
+package provider
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
+)
+
+// Cases the migration guide does not show. Needs COMPARE_OUT and the network.
+
+const officialHead = `
+terraform {
+  required_providers {
+    contabo = {
+      source  = "contabo/contabo"
+      version = "0.1.44"
+    }
+  }
+}
+provider "contabo" {
+  oauth2_client_id     = var.contabo_client_id
+  oauth2_client_secret = var.contabo_client_secret
+  oauth2_user          = var.contabo_user
+  oauth2_pass          = var.contabo_password
+}
+`
+
+func record(t *testing.T) func(string, ...any) {
+	f, err := os.Create(filepath.Join(os.Getenv("COMPARE_OUT"), strings.ReplaceAll(t.Name(), "/", "_")+".txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { f.Close() })
+	return func(format string, a ...any) { fmt.Fprintf(f, format+"\n", a...) }
+}
+
+func TestGuideRefused(t *testing.T) {
+	fake := fakeapi.New(t)
+	w := newWorkspace(t, fake)
+	say := record(t)
+	head := readExample(t, "provider/after.tf")
+	w.write("main.tf", head)
+	w.run("init")
+	for _, c := range [][2]string{
+		{"explicit drop rule", "resource \"contabo_firewall\" \"f\" {\n  name = \"f\"\n  rules = { inbound = [{ protocol = \"\", action = \"drop\" }] }\n}\n"},
+		{"auto_scaling with state only", "resource \"contabo_object_storage\" \"o\" {\n  region = \"EU\"\n  total_purchased_space_tb = 0.5\n  auto_scaling = { state = \"disabled\" }\n}\n"},
+		{"snapshot name with an underscore", "resource \"contabo_snapshot\" \"s\" {\n  name = \"before_upgrade\"\n  instance_id = 1\n}\n"},
+		{"image url without .qcow2 or .iso", "resource \"contabo_image\" \"i\" {\n  name = \"i\"\n  url = \"https://example.com/latest\"\n  os_type = \"Linux\"\n  version = \"1\"\n}\n"},
+		{"tag colour with three digits", "resource \"contabo_tag\" \"t\" {\n  name = \"t\"\n  color = \"#fff\"\n}\n"},
+		{"private network instances", "resource \"contabo_private_network\" \"n\" {\n  name = \"n\"\n}\noutput \"x\" {\n  value = contabo_private_network.n.instances\n}\n"},
+		{"firewall instances_status", "resource \"contabo_firewall\" \"f\" {\n  name = \"f\"\n  rules = { inbound = [] }\n}\noutput \"x\" {\n  value = contabo_firewall.f.instances_status\n}\n"},
+		{"object storage data source by display_name", "data \"contabo_object_storage\" \"o\" {\n  display_name = \"x\"\n}\n"},
+		{"firewall data source by name", "data \"contabo_firewall\" \"f\" {\n  name = \"x\"\n  status = \"active\"\n}\n"},
+	} {
+		w.write("main.tf", head+c[1])
+		out, code := w.try("validate")
+		say("### %s: tofu validate -> exit %d\n%s", c[0], code, out)
+	}
+}
+
+func TestGuideImports(t *testing.T) {
+	fake := fakeapi.New(t)
+	w := newWorkspace(t, fake)
+	say := record(t)
+	a := fake.AddInstance("a")
+	w.write("main.tf", officialHead+fmt.Sprintf(`
+resource "contabo_firewall" "f" {
+  name   = "f"
+  status = "active"
+  rules {
+    inbound {
+      protocol   = "tcp"
+      action     = "accept"
+      status     = "active"
+      dest_ports = ["8080", "22", "443", "9000"]
+      src_cidr {
+        ipv4 = ["203.0.113.0/24", "198.51.100.0/24", "192.0.2.0/24"]
+      }
+    }
+    inbound {
+      protocol   = "tcp"
+      dest_ports = ["25"]
+      src_cidr {
+        ipv4 = ["0.0.0.0/0"]
+      }
+    }
+  }
+}
+resource "contabo_object_storage" "o" {
+  region                   = "EU"
+  display_name             = "o"
+  total_purchased_space_tb = 0.5
+}
+resource "contabo_private_network" "n" {
+  name         = "n"
+  region       = "EU"
+  instance_ids = [%d]
+}
+`, a))
+	w.run("init")
+	w.run("apply", "-auto-approve")
+	ids := w.ids()
+	w.run("state", "rm", "contabo_firewall.f", "contabo_object_storage.o", "contabo_private_network.n")
+	server := func(name, more string) string {
+		return fmt.Sprintf("resource \"contabo_instance\" \"a\" {\n  display_name = %q\n  %s\n}\nimport {\n  to = contabo_instance.a\n  id = \"%d\"\n}\n", name, more, a)
+	}
+	rest := fmt.Sprintf(`
+resource "contabo_firewall" "f" {
+  name = "f"
+  rules = {
+    inbound = [
+      { protocol = "tcp", dest_ports = ["8080", "22", "443", "9000"], src_cidr = { ipv4 = ["203.0.113.0/24", "198.51.100.0/24", "192.0.2.0/24"] } },
+      { protocol = "tcp", dest_ports = ["25"], src_cidr = { ipv4 = ["0.0.0.0/0"] } },
+    ]
+  }
+}
+resource "contabo_object_storage" "o" {
+  region                   = "EU"
+  display_name             = "o"
+  total_purchased_space_tb = 0.5
+}
+resource "contabo_private_network" "n" {
+  name = "n"
+}
+resource "contabo_private_network_assignment" "n" {
+  private_network_id = contabo_private_network.n.id
+  instance_id        = contabo_instance.a.id
+}
+import {
+  to = contabo_firewall.f
+  id = %q
+}
+import {
+  to = contabo_object_storage.o
+  id = %q
+}
+import {
+  to = contabo_private_network.n
+  id = %q
+}
+import {
+  to = contabo_private_network_assignment.n
+  id = "%s/%d"
+}
+`, ids["contabo_firewall.f"], ids["contabo_object_storage.o"], ids["contabo_private_network.n"], ids["contabo_private_network.n"], a)
+	head := readExample(t, "provider/after.tf")
+	step := func(what, config string, args ...string) {
+		w.write("main.tf", head+config+rest)
+		before := fake.Calls()["upgradeInstance"]
+		out, code := w.try(args...)
+		say("### %s: tofu %s -> exit %d, add-on orders sent %d\n%s", what, strings.Join(args, " "), code, fake.Calls()["upgradeInstance"]-before, out)
+	}
+	w.write("main.tf", head+server("a", "")+rest)
+	w.run("init")
+	step("import", server("a", ""), "plan")
+	step("import", server("a", ""), "apply", "-auto-approve")
+	step("rename", server("b", ""), "apply", "-auto-approve")
+	step("write down the add-on the official provider had ordered", server("b", "private_networking_add_on = true"), "apply", "-auto-approve")
+}

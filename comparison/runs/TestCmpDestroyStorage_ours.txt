@@ -1,0 +1,85 @@
+### order: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_object_storage.o will be created
+      + auto_scaling_error_message = (known after apply)
+      + cancel_date                = (known after apply)
+      + created_date               = (known after apply)
+      + current_purchased_space_tb = (known after apply)
+      + customer_id                = (known after apply)
+      + data_center                = (known after apply)
+      + display_name               = "o"
+      + id                         = (known after apply)
+      + region                     = "EU"
+      + region_name                = (known after apply)
+      + s3_tenant_id               = (known after apply)
+      + s3_url                     = (known after apply)
+      + status                     = (known after apply)
+      + tenant_id                  = (known after apply)
+      + total_purchased_space_tb   = 0.5
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_object_storage.o: Creating...
+contabo_object_storage.o: Creation complete after 5s [id=6c8495ca-87a7-44d7-a920-1b3b332b98ae]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  POST /v1/object-storages {"autoScaling":{"sizeLimitTB":0,"state":"disabled"},"displayName":"o","region":"EU","totalPurchasedSpaceTB":0.5}
+  GET /v1/object-storages/6c8495ca-87a7-44d7-a920-1b3b332b98ae
+  GET /v1/object-storages/6c8495ca-87a7-44d7-a920-1b3b332b98ae
+
+### plan again: tofu plan -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+CALLS:
+  LOGIN
+  GET /v1/object-storages/6c8495ca-87a7-44d7-a920-1b3b332b98ae
+
+### destroy: tofu destroy -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # contabo_object_storage.o will be destroyed
+  - resource "contabo_object_storage" "o" {
+      - created_date               = "2026-12-01T09:30:00Z" -> null
+      - current_purchased_space_tb = 0.5 -> null
+      - customer_id                = "54321" -> null
+      - data_center                = "European Union 1" -> null
+      - display_name               = "o" -> null
+      - id                         = "6c8495ca-87a7-44d7-a920-1b3b332b98ae" -> null
+      - region                     = "EU" -> null
+      - region_name                = "European Union" -> null
+      - s3_tenant_id               = "6c8495ca87a744d7a9201b3b332b98ae" -> null
+      - s3_url                     = "eu1-s3.contabo.com" -> null
+      - status                     = "READY" -> null
+      - tenant_id                  = "DE" -> null
+      - total_purchased_space_tb   = 0.5 -> null
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.
+contabo_object_storage.o: Destroying... [id=6c8495ca-87a7-44d7-a920-1b3b332b98ae]
+contabo_object_storage.o: Destruction complete after 0s
+
+Destroy complete! Resources: 1 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/object-storages/6c8495ca-87a7-44d7-a920-1b3b332b98ae
+  LOGIN
+  PATCH /v1/object-storages/6c8495ca-87a7-44d7-a920-1b3b332b98ae/cancel {}
+
+### state: tofu state list -> exit 0
+
+CALLS:
+  
+

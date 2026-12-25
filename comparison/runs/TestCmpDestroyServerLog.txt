@@ -1,0 +1,132 @@
+### destroy: tofu destroy -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be destroyed
+  - resource "contabo_instance" "a" {
+      - additional_ips = [] -> null
+      - cpu_cores      = 4 -> null
+      - created_date   = "Tuesday, 01-Dec-26 09:30:00 UTC" -> null
+      - disk_mb        = 102400 -> null
+      - display_name   = "a" -> null
+      - id             = "1002" -> null
+      - image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb" -> null
+      - ip_config      = [
+          - {
+              - v4 = [
+                  - {
+                      - gateway      = "192.0.2.1"
+                      - ip           = "192.0.2.10"
+                      - netmask_cidr = 24
+                    },
+                ]
+              - v6 = [
+                  - {
+                      - gateway      = "fe80::1"
+                      - ip           = "2001:db8::10"
+                      - netmask_cidr = 64
+                    },
+                ]
+            },
+        ] -> null
+      - mac_address    = "00:50:56:00:00:01" -> null
+      - name           = "vmd1002" -> null
+      - os_type        = "Linux" -> null
+      - product_id     = "V153" -> null
+      - product_type   = "ssd" -> null
+      - ram_mb         = 8192 -> null
+      - region         = "EU" -> null
+      - root_password  = 12 -> null
+      - ssh_keys       = [
+          - 11,
+        ] -> null
+      - status         = "running" -> null
+      - user_data      = "one" -> null
+      - v_host_id      = 73395 -> null
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.
+contabo_instance.a: Destroying... [id=1002]
+
+Error: Unexpected API error, no http response
+
+Unexpected API error, no http response
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1002
+  LOGIN
+  LOGIN
+
+### destroy again: tofu destroy -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+  - destroy
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be destroyed
+  - resource "contabo_instance" "a" {
+      - additional_ips = [] -> null
+      - cpu_cores      = 4 -> null
+      - created_date   = "Tuesday, 01-Dec-26 09:30:00 UTC" -> null
+      - disk_mb        = 102400 -> null
+      - display_name   = "a" -> null
+      - id             = "1002" -> null
+      - image_id       = "afecbb85-e2fc-46f0-9684-b46b1faf00bb" -> null
+      - ip_config      = [
+          - {
+              - v4 = [
+                  - {
+                      - gateway      = "192.0.2.1"
+                      - ip           = "192.0.2.10"
+                      - netmask_cidr = 24
+                    },
+                ]
+              - v6 = [
+                  - {
+                      - gateway      = "fe80::1"
+                      - ip           = "2001:db8::10"
+                      - netmask_cidr = 64
+                    },
+                ]
+            },
+        ] -> null
+      - mac_address    = "00:50:56:00:00:01" -> null
+      - name           = "vmd1002" -> null
+      - os_type        = "Linux" -> null
+      - product_id     = "V153" -> null
+      - product_type   = "ssd" -> null
+      - ram_mb         = 8192 -> null
+      - region         = "EU" -> null
+      - root_password  = 12 -> null
+      - ssh_keys       = [
+          - 11,
+        ] -> null
+      - status         = "running" -> null
+      - user_data      = "one" -> null
+      - v_host_id      = 73395 -> null
+    }
+
+Plan: 0 to add, 0 to change, 1 to destroy.
+contabo_instance.a: Destroying... [id=1002]
+
+Error: Unexpected API error, no http response
+
+Unexpected API error, no http response
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1002
+  LOGIN
+  LOGIN
+
+### state: tofu state list -> exit 0
+contabo_instance.a
+
+CALLS:
+  
+

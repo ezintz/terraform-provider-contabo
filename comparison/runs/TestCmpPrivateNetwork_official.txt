@@ -1,0 +1,89 @@
+### create with a server: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_private_network.n will be created
+      + available_ips = (known after apply)
+      + cidr          = (known after apply)
+      + created_date  = (known after apply)
+      + data_center   = (known after apply)
+      + id            = (known after apply)
+      + instance_ids  = [
+          + 1001,
+        ]
+      + instances     = (known after apply)
+      + name          = "n"
+      + region        = "EU"
+      + region_name   = (known after apply)
+      + updated_at    = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_private_network.n: Creating...
+contabo_private_network.n: Creation complete after 0s [id=1002]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/private-networks {"description":"","name":"n","region":"EU"}
+  POST /v1/compute/instances/1001/upgrade {"privateNetworking":{}}
+  POST /v1/private-networks/1002/instances/1001
+  GET /v1/private-networks/1002
+
+### change region: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_private_network.n will be updated in-place
+  ~ resource "contabo_private_network" "n" {
+        id            = "1002"
+        name          = "n"
+      ~ region        = "EU" -> "SIN"
+        # (6 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_private_network.n: Modifying... [id=1002]
+contabo_private_network.n: Modifications complete after 0s [id=1002]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/private-networks/1002
+  LOGIN
+
+### plan after that: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_private_network.n will be updated in-place
+  ~ resource "contabo_private_network" "n" {
+        id            = "1002"
+        name          = "n"
+      ~ region        = "EU" -> "SIN"
+        # (6 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+  GET /v1/private-networks/1002
+

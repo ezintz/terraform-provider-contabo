@@ -1,0 +1,131 @@
+### create: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_image.i will be created
+      + creation_date      = (known after apply)
+      + customer_id        = (known after apply)
+      + description        = "d"
+      + error_message      = (known after apply)
+      + format             = (known after apply)
+      + gpu                = (known after apply)
+      + id                 = (known after apply)
+      + last_modified_date = (known after apply)
+      + name               = "i"
+      + os_type            = "Linux"
+      + size_mb            = (known after apply)
+      + standard_image     = (known after apply)
+      + status             = (known after apply)
+      + tenant_id          = (known after apply)
+      + uploaded_size_mb   = (known after apply)
+      + url                = "https://example.com/a.qcow2"
+      + version            = "1"
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_image.i: Creating...
+contabo_image.i: Still creating... [10s elapsed]
+contabo_image.i: Creation complete after 15s [id=9b1deb4d-3b7d-4bad-9bdd-000000001001]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  POST /v1/compute/images {"description":"d","name":"i","osType":"Linux","url":"https://example.com/a.qcow2","version":"1"}
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001001
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001001
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001001
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001001
+
+### change version: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+-/+ destroy and then create replacement
+
+OpenTofu will perform the following actions:
+
+  # contabo_image.i must be replaced
+-/+ resource "contabo_image" "i" {
+      ~ creation_date      = "2026-12-01T09:30:00Z" -> (known after apply)
+      ~ customer_id        = "54321" -> (known after apply)
+      + error_message      = (known after apply)
+      ~ format             = "qcow2" -> (known after apply)
+      ~ gpu                = false -> (known after apply)
+      ~ id                 = "9b1deb4d-3b7d-4bad-9bdd-000000001001" -> (known after apply)
+      ~ last_modified_date = "2026-12-01T09:30:00Z" -> (known after apply)
+        name               = "i"
+      ~ size_mb            = 1024 -> (known after apply)
+      ~ standard_image     = false -> (known after apply)
+      ~ status             = "downloaded" -> (known after apply)
+      ~ tenant_id          = "DE" -> (known after apply)
+      ~ uploaded_size_mb   = 1024 -> (known after apply)
+      ~ version            = "1" -> "2" # forces replacement
+        # (3 unchanged attributes hidden)
+    }
+
+Plan: 1 to add, 0 to change, 1 to destroy.
+contabo_image.i: Destroying... [id=9b1deb4d-3b7d-4bad-9bdd-000000001001]
+contabo_image.i: Destruction complete after 0s
+contabo_image.i: Creating...
+contabo_image.i: Still creating... [10s elapsed]
+contabo_image.i: Creation complete after 15s [id=9b1deb4d-3b7d-4bad-9bdd-000000001002]
+
+Apply complete! Resources: 1 added, 0 changed, 1 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001001
+  LOGIN
+  DELETE /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001001
+  POST /v1/compute/images {"description":"d","name":"i","osType":"Linux","url":"https://example.com/a.qcow2","version":"2"}
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001002
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001002
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001002
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001002
+
+### plan after changing version: tofu plan -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001002
+
+### plan after the image was deleted elsewhere: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_image.i will be created
+      + creation_date      = (known after apply)
+      + customer_id        = (known after apply)
+      + description        = "d"
+      + error_message      = (known after apply)
+      + format             = (known after apply)
+      + gpu                = (known after apply)
+      + id                 = (known after apply)
+      + last_modified_date = (known after apply)
+      + name               = "i"
+      + os_type            = "Linux"
+      + size_mb            = (known after apply)
+      + standard_image     = (known after apply)
+      + status             = (known after apply)
+      + tenant_id          = (known after apply)
+      + uploaded_size_mb   = (known after apply)
+      + url                = "https://example.com/a.qcow2"
+      + version            = "2"
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/images/9b1deb4d-3b7d-4bad-9bdd-000000001002
+

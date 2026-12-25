@@ -1,0 +1,25 @@
+### plan after the tag was deleted elsewhere: tofu plan -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_tag.t will be created
+      + color       = "#0A78C3"
+      + customer_id = (known after apply)
+      + id          = (known after apply)
+      + name        = "t"
+      + tenant_id   = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+
+─────────────────────────────────────────────────────────────────────────────
+
+guarantee to take exactly these actions if you run "tofu apply" now.
+
+CALLS:
+  LOGIN
+  GET /v1/tags/1001
+  GET /v1/compute/instances/1002
+

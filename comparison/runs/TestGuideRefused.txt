@@ -1,0 +1,91 @@
+### explicit drop rule: tofu validate -> exit 1
+
+Error: Invalid Attribute Value Match
+
+  with contabo_firewall.f,
+  on main.tf line 15, in resource "contabo_firewall" "f":
+  15: resource "contabo_firewall" "f" {
+
+Attribute rules.inbound[0].action value must be one of: ["accept"], got:
+"drop"
+
+### auto_scaling with state only: tofu validate -> exit 1
+
+Error: Incorrect attribute value type
+
+  on main.tf line 18, in resource "contabo_object_storage" "o":
+  18:   auto_scaling = { state = "disabled" }
+
+Inappropriate value for attribute "auto_scaling": attribute "size_limit_tb"
+is required.
+
+### snapshot name with an underscore: tofu validate -> exit 1
+
+Error: Invalid Attribute Value Match
+
+  with contabo_snapshot.s,
+  on main.tf line 16, in resource "contabo_snapshot" "s":
+  16:   name = "before_upgrade"
+
+Attribute name may contain only letters, digits, spaces and dashes, got:
+before_upgrade
+
+### image url without .qcow2 or .iso: tofu validate -> exit 1
+
+Error: Invalid Attribute Value Match
+
+  with contabo_image.i,
+  on main.tf line 17, in resource "contabo_image" "i":
+  17:   url = "https://example.com/latest"
+
+Attribute url must be an http or https link to a .qcow2 or .iso file, got:
+https://example.com/latest
+
+### tag colour with three digits: tofu validate -> exit 1
+
+Error: Invalid Attribute Value Match
+
+  with contabo_tag.t,
+  on main.tf line 17, in resource "contabo_tag" "t":
+  17:   color = "#fff"
+
+Attribute color must be a # followed by six hexadecimal digits, got: #fff
+
+### private network instances: tofu validate -> exit 1
+
+Error: Unsupported attribute
+
+  on main.tf line 19, in output "x":
+  19:   value = contabo_private_network.n.instances
+
+This object has no argument, nested block, or exported attribute named
+"instances".
+
+### firewall instances_status: tofu validate -> exit 1
+
+Error: Unsupported attribute
+
+  on main.tf line 20, in output "x":
+  20:   value = contabo_firewall.f.instances_status
+
+This object has no argument, nested block, or exported attribute named
+"instances_status".
+
+### object storage data source by display_name: tofu validate -> exit 1
+
+Error: Missing required argument
+
+  on main.tf line 15, in data "contabo_object_storage" "o":
+  15: data "contabo_object_storage" "o" {
+
+The argument "id" is required, but no definition was found.
+
+### firewall data source by name: tofu validate -> exit 1
+
+Error: Missing required argument
+
+  on main.tf line 15, in data "contabo_firewall" "f":
+  15: data "contabo_firewall" "f" {
+
+The argument "id" is required, but no definition was found.
+

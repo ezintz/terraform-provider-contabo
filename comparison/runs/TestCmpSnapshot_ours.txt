@@ -1,0 +1,73 @@
+### create: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_snapshot.s will be created
+      + auto_delete_date = (known after apply)
+      + created_date     = (known after apply)
+      + customer_id      = (known after apply)
+      + description      = "first"
+      + id               = (known after apply)
+      + image_id         = (known after apply)
+      + image_name       = (known after apply)
+      + instance_id      = 1001
+      + name             = "one"
+      + tenant_id        = (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_snapshot.s: Creating...
+contabo_snapshot.s: Creation complete after 0s [id=snap1002]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  POST /v1/compute/instances/1001/snapshots {"description":"first","name":"one"}
+  GET /v1/compute/instances/1001/snapshots/snap1002
+
+### read with data source: tofu apply -auto-approve -> exit 0
+data.contabo_snapshot.d: Reading...
+data.contabo_snapshot.d: Read complete after 0s [id=snap1002]
+
+No changes. Your infrastructure matches the configuration.
+
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001/snapshots/snap1002
+  GET /v1/compute/instances/1001/snapshots/snap1002
+
+### change description: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_snapshot.s will be updated in-place
+  ~ resource "contabo_snapshot" "s" {
+      ~ auto_delete_date = "2026-12-31T09:30:00Z" -> (known after apply)
+      ~ description      = "first" -> "second"
+        id               = "snap1002"
+      ~ image_name       = "ubuntu-24.04" -> (known after apply)
+        name             = "one"
+        # (5 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_snapshot.s: Modifying... [id=snap1002]
+contabo_snapshot.s: Modifications complete after 0s [id=snap1002]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001/snapshots/snap1002
+  LOGIN
+  PATCH /v1/compute/instances/1001/snapshots/snap1002 {"description":"second","name":"one"}
+  GET /v1/compute/instances/1001/snapshots/snap1002
+

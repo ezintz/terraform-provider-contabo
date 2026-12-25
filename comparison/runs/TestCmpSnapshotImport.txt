@@ -1,0 +1,16 @@
+### import by snapshot id: tofu import contabo_instance_snapshot.s snap1002 -> exit 1
+contabo_instance_snapshot.s: Importing from ID "snap1002"...
+contabo_instance_snapshot.s: Import prepared!
+  Prepared contabo_instance_snapshot for import
+
+Error: API error, status code: 404
+
+API error, status code: 404, details: Snapshot snap1002 not found
+
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  GET /v1/compute/instances/0/snapshots/snap1002
+

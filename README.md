@@ -5,19 +5,20 @@ Manages what [Contabo's API](https://api.contabo.com/) offers from
 networks, object storage, DNS, domains, users and roles.
 
 > **An early release.** The provider is in the OpenTofu registry as
-> [`ezintz/contabo`](https://search.opentofu.org/provider/ezintz/contabo/latest)
-> since v0.1.0. Every one of the 163 operations of Contabo's API is
-> called by a resource, a data source or an ephemeral resource
+> [`ezintz/contabo`](https://search.opentofu.org/provider/ezintz/contabo/latest);
+> [release-notes/](release-notes/) says what is new in each version. Every one of
+> the 163 operations of Contabo's API is called by a resource, a data source or an ephemeral resource
 > ([api/coverage.md](api/coverage.md) lists which), and each is tested against a
 > stand-in that checks requests and answers against Contabo's API description.
 >
 > Against a real account: every data source that reads was
-> run; a server, a firewall, a DNS zone, an object storage, a reverse DNS name,
-> a role and a user were imported with no change planned; tags, secrets, an
-> unassigned firewall, roles and a `TXT` record were created, changed and
-> deleted. Not yet run against the real API: writing other types of DNS records,
-> `contabo_dns_records`, reverse DNS names, users, domains, troubleshooting
-> runs, and everything that orders or cancels.
+> run; servers, an image, a firewall with servers, a DNS zone, an object
+> storage, reverse DNS names, a role and a user were imported with no change
+> planned; tags, secrets, an unassigned firewall, roles and a `TXT` record were
+> created, changed and deleted. This was done with v0.1.0. Not yet run against the
+> real API: writing other types of DNS records, `contabo_dns_records`, reverse DNS
+> names, users, domains, troubleshooting runs, and everything that orders or
+> cancels, add-ons included.
 
 This provider is built for OpenTofu 1.11 and later only. Every change is tested
 with 1.11, 1.12 and 1.13. Terraform is neither tested nor supported. The word
@@ -26,7 +27,8 @@ OpenTofu and its registry look for `terraform-provider-<name>`.
 
 It is not made or endorsed by Contabo. Contabo publishes
 [a provider of its own](https://github.com/contabo/terraform-provider-contabo),
-which covers fewer of its API's objects. The configuration and state of one do not
+which covers fewer of its API's objects; [comparison/](comparison/README.md) lists every
+difference with its evidence. The configuration and state of one do not
 work with the other; [the migration guide](docs/guides/migration.md) shows how to
 move over without ordering or cancelling anything.
 
@@ -36,7 +38,8 @@ move over without ordering or cancelling anything.
 terraform {
   required_providers {
     contabo = {
-      source = "ezintz/contabo"
+      source  = "ezintz/contabo"
+      version = "~> 0.2"
     }
   }
 }

@@ -1,0 +1,73 @@
+### reinstall carried out, answer replaced by 502: tofu apply -auto-approve -> exit 0
+
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place (current -> planned)
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be updated in-place
+  ~ resource "contabo_instance" "a" {
+      ~ add_ons        = [] -> (known after apply)
+      ~ additional_ips = [] -> (known after apply)
+      + cancel_date    = (known after apply)
+      ~ cpu_cores      = 4 -> (known after apply)
+      ~ data_center    = "European Union 1" -> (known after apply)
+      ~ disk_mb        = 102400 -> (known after apply)
+      + error_message  = (known after apply)
+      + gpu_model      = (known after apply)
+      + gpu_vendor     = (known after apply)
+        id             = 1001
+        name           = "vmd1001"
+      ~ os_type        = "Linux" -> (known after apply)
+      ~ product_name   = "Cloud VPS 4" -> (known after apply)
+      ~ product_type   = "ssd" -> (known after apply)
+      ~ ram_mb         = 8192 -> (known after apply)
+      ~ region_name    = "European Union" -> (known after apply)
+      ~ status         = "running" -> (known after apply)
+      ~ user_data      = (sensitive value)
+      ~ v_host_id      = 73395 -> (known after apply)
+      ~ v_host_name    = "m1001" -> (known after apply)
+      ~ v_host_number  = 1001 -> (known after apply)
+        # (14 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+contabo_instance.a: Modifying... [name=vmd1001]
+contabo_instance.a: Modifications complete after 5s [name=vmd1001]
+
+Warning: Server 1001 will be installed again and lose its data
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {
+
+The planned change takes effect only by installing the server again, which
+erases its disk.
+
+(and one more similar warning elsewhere)
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+  LOGIN
+  GET /v1/compute/instances/1001
+  PUT /v1/compute/instances/1001 {"defaultUser":"admin","imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","rootPassword":12,"sshKeys":[11],"userData":"two"}
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/audits
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+  GET /v1/compute/instances/1001
+
+### apply again: tofu apply -auto-approve -> exit 0
+
+No changes. Your infrastructure matches the configuration.
+
+Apply complete! Resources: 0 added, 0 changed, 0 destroyed.
+
+CALLS:
+  LOGIN
+  GET /v1/compute/instances/1001
+

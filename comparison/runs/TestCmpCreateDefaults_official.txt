@@ -1,0 +1,69 @@
+### the empty resource of the official documentation: tofu apply -auto-approve -> exit 1
+
+plan. Resource actions are indicated with the following symbols:
+
+OpenTofu will perform the following actions:
+
+  # contabo_instance.a will be created
+      + additional_ips       = (known after apply)
+      + cpu_cores            = (known after apply)
+      + created_date         = (known after apply)
+      + default_user         = (known after apply)
+      + disk_mb              = (known after apply)
+      + display_name         = (known after apply)
+      + error_message        = (known after apply)
+      + existing_instance_id = (known after apply)
+      + id                   = (known after apply)
+      + image_id             = (known after apply)
+      + ip_config            = (known after apply)
+      + last_updated         = (known after apply)
+      + license              = (known after apply)
+      + mac_address          = (known after apply)
+      + name                 = (known after apply)
+      + os_type              = (known after apply)
+      + period               = (known after apply)
+      + product_id           = (known after apply)
+      + product_type         = (known after apply)
+      + ram_mb               = (known after apply)
+      + region               = (known after apply)
+      + ssh_keys             = (known after apply)
+      + status               = (known after apply)
+      + v_host_id            = (known after apply)
+
+      + add_ons (known after apply)
+    }
+
+Plan: 1 to add, 0 to change, 0 to destroy.
+contabo_instance.a: Creating...
+
+Error: API error, status code: 400
+
+  with contabo_instance.a,
+  on main.tf line 1, in resource "contabo_instance" "a":
+   1: resource "contabo_instance" "a" {}
+
+API error, status code: 400, details: request body has an error: doesn't
+match schema #/components/schemas/CreateInstanceRequest: Error at "/sshKeys":
+Value is not nullable
+Schema:
+  {
+    "description": "Array of `secretId`s of public SSH keys for logging into as `defaultUser` with administrator/root privileges. Applies to Linux/BSD systems. Please refer to Secrets Management API.",
+    "example": "[123, 125]",
+    "items": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "type": "array"
+  }
+
+Value:
+  null
+
+
+CALLS:
+  LOGIN
+  LOGIN
+  LOGIN
+  LOGIN
+  POST /v1/compute/instances {"defaultUser":"admin","imageId":"afecbb85-e2fc-46f0-9684-b46b1faf00bb","period":1,"productId":"V153","region":"EU","rootPassword":0,"sshKeys":null}
+

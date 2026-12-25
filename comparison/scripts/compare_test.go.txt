@@ -1,0 +1,526 @@
+package provider
+
+// Written for the comparison of the two providers; not part of either repository.
+// Drives Contabo's released provider 0.1.44 and this one against the stand-in.
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/ezintz/terraform-provider-contabo/internal/contabo"
+	"github.com/ezintz/terraform-provider-contabo/internal/fakeapi"
+)
+
+// recorder sits between tofu and the stand-in, notes calls, and can alter an answer.
+type recorder struct {
+	mu    sync.Mutex
+	calls []string
+	alter func(r *http.Request, w http.ResponseWriter) bool // true: answered
+	after func(r *http.Request, resp *http.Response)
+}
+
+func (c *recorder) take() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := c.calls
+	c.calls = nil
+	return out
+}
+
+func setup(t *testing.T, official bool) (workspace, *fakeapi.Server, *recorder) {
+	fake := fakeapi.New(t)
+	c := &recorder{}
+	target, _ := url.Parse(fake.URL)
+	proxy := httputil.NewSingleHostReverseProxy(target)
+	proxy.ModifyResponse = func(resp *http.Response) error {
+		if c.after != nil {
+			c.after(resp.Request, resp)
+		}
+		return nil
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(strings.NewReader(string(body)))
+		if !strings.HasPrefix(r.URL.Path, "/auth") {
+			c.mu.Lock()
+			c.calls = append(c.calls, strings.TrimSpace(r.Method+" "+r.URL.Path+" "+string(body)))
+			c.mu.Unlock()
+		} else {
+			c.mu.Lock()
+			c.calls = append(c.calls, "LOGIN")
+			c.mu.Unlock()
+		}
+		if c.alter != nil && c.alter(r, w) {
+			return
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	w := newWorkspace(t, fake)
+	w.env = append(w.env, "CNTB_API="+srv.URL, "CNTB_OAUTH2_TOKEN_URL="+srv.URL+"/auth/token",
+		"CONTABO_API_URL="+srv.URL, "CONTABO_TOKEN_URL="+srv.URL+"/auth/token")
+	if official {
+		w.write("provider.tf", `terraform {
+  required_providers {
+    contabo = {
+      source  = "contabo/contabo"
+      version = "0.1.44"
+    }
+  }
+}
+provider "contabo" {
+  oauth2_client_id     = var.contabo_client_id
+  oauth2_client_secret = var.contabo_client_secret
+  oauth2_user          = var.contabo_user
+  oauth2_pass          = var.contabo_password
+}
+`)
+	} else {
+		w.write("provider.tf", `terraform {
+  required_providers {
+    contabo = { source = "ezintz/contabo" }
+  }
+}
+provider "contabo" {
+  client_id     = var.contabo_client_id
+  client_secret = var.contabo_client_secret
+  api_user      = var.contabo_user
+  api_password  = var.contabo_password
+}
+`)
+	}
+	return w, fake, c
+}
+
+var logTo = os.Getenv("COMPARE_OUT")
+
+func note(t *testing.T, format string, a ...any) {
+	line := fmt.Sprintf(format, a...)
+	t.Log(line)
+	f, err := os.OpenFile(filepath.Join(logTo, strings.ReplaceAll(t.Name(), "/", "_")+".txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err == nil {
+		fmt.Fprintln(f, line)
+		f.Close()
+	}
+}
+
+var noise = regexp.MustCompile(`(?m)^(Initializ|OpenTofu used|Note:|  \+ |.*Refreshing state).*\n`)
+
+func (w workspace) do(what string, c *recorder, args ...string) string {
+	out, code := w.try(args...)
+	short := noise.ReplaceAllString(out, "")
+	if len(short) > 2600 {
+		short = short[len(short)-2600:]
+	}
+	note(w.t, "### %s: tofu %s -> exit %d\n%s\nCALLS:\n  %s\n", what, strings.Join(args, " "), code, short, strings.Join(c.take(), "\n  "))
+	return out
+}
+
+func each(t *testing.T, f func(t *testing.T, official bool)) {
+	t.Run("official", func(t *testing.T) { f(t, true) })
+	t.Run("ours", func(t *testing.T) { f(t, false) })
+}
+
+const srv = `resource "contabo_instance" "a" {
+  display_name = "%s"
+  image_id     = "%s"
+  product_id   = "%s"
+  user_data    = "%s"
+  region       = "EU"
+  # Set because the official provider sends null and 0 for them otherwise, which
+  # the API description does not allow and the stand-in therefore refuses.
+  ssh_keys      = [11]
+  root_password = 12
+}
+`
+const img1, img2 = "afecbb85-e2fc-46f0-9684-b46b1faf00bb", "db1409d2-ed92-4f2f-978e-7b2fa4a1ec90"
+
+func TestCmpServer(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "#cloud-config"))
+		w.run("init")
+		w.do("order", c, "apply", "-auto-approve")
+		w.do("plan again", c, "plan")
+		w.write("main.tf", fmt.Sprintf(srv, "a", img2, "V153", "#cloud-config"))
+		w.do("change image only", c, "apply", "-auto-approve")
+		w.write("main.tf", fmt.Sprintf(srv, "a", img2, "V157", "#cloud-config"))
+		w.do("change product", c, "apply", "-auto-approve")
+		w.do("plan after product change", c, "plan")
+		w.do("destroy", c, "destroy", "-auto-approve")
+	})
+}
+
+func TestCmpRefusedReinstall(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, fake, c := setup(t, official)
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "one"))
+		w.run("init")
+		w.run("apply", "-auto-approve")
+		c.take()
+		fake.Refuse("reinstallInstance")
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "two"))
+		w.do("change user_data, Contabo refuses with 403", c, "apply", "-auto-approve")
+		fake.Accept()
+		w.do("plan after the refusal", c, "plan")
+		fake.Refuse("patchInstance")
+		w.write("main.tf", fmt.Sprintf(srv, "renamed", img1, "V153", "two"))
+		w.do("rename, Contabo refuses with 403", c, "apply", "-auto-approve")
+	})
+}
+
+func lose(method, path string) func(*http.Request, *http.Response) {
+	done := false
+	return func(r *http.Request, resp *http.Response) {
+		if !done && r.Method == method && regexp.MustCompile(path).MatchString(r.URL.Path) {
+			done = true
+			resp.Body = io.NopCloser(strings.NewReader("<html>502 Bad Gateway</html>"))
+			resp.StatusCode, resp.Status = 502, "502 Bad Gateway"
+			resp.Header.Del("Content-Length")
+			resp.ContentLength = -1
+		}
+	}
+}
+
+func TestCmpLostOrder(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "one"))
+		w.run("init")
+		c.after = lose("POST", "/v1/compute/instances$")
+		w.do("order carried out, answer replaced by 502", c, "apply", "-auto-approve")
+		w.do("apply again", c, "apply", "-auto-approve")
+	})
+}
+
+func TestCmpLostReinstall(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "one"))
+		w.run("init")
+		w.run("apply", "-auto-approve")
+		c.take()
+		c.after = lose("PUT", "/v1/compute/instances/")
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "two"))
+		w.do("reinstall carried out, answer replaced by 502", c, "apply", "-auto-approve")
+		w.do("apply again", c, "apply", "-auto-approve")
+	})
+}
+
+func TestCmpGone(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, fake, c := setup(t, official)
+		w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "one")+`
+resource "contabo_tag" "t" {
+  name  = "t"
+  color = "#0A78C3"
+}
+`)
+		w.run("init")
+		w.run("apply", "-auto-approve")
+		c.take()
+		var state struct{ Resources []struct{ Type string; Instances []struct{ Attributes map[string]any } } }
+		_ = json.Unmarshal([]byte(w.read("terraform.tfstate")), &state)
+		for _, r := range state.Resources {
+			var id int64
+			fmt.Sscan(strings.TrimSuffix(fmt.Sprintf("%.0f", num(r.Instances[0].Attributes["id"])), ".0"), &id)
+			if r.Type == "contabo_tag" {
+				fake.RemoveTag(id)
+			}
+		}
+		w.do("plan after the tag was deleted elsewhere", c, "plan")
+	})
+}
+
+func num(v any) float64 {
+	switch v := v.(type) {
+	case float64:
+		return v
+	case string:
+		var f float64
+		fmt.Sscan(v, &f)
+		return f
+	}
+	return 0
+}
+
+func TestCmpSnapshot(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, fake, c := setup(t, official)
+		id := fake.AddInstance("x")
+		kind := "contabo_snapshot"
+		if official {
+			kind = "contabo_instance_snapshot"
+		}
+		conf := func(d string) string {
+			return fmt.Sprintf("resource %q \"s\" {\n  instance_id = %d\n  name = \"one\"\n  description = %q\n}\n", kind, id, d)
+		}
+		w.write("main.tf", conf("first"))
+		w.run("init")
+		w.do("create", c, "apply", "-auto-approve")
+		w.write("main.tf", conf("first")+fmt.Sprintf("data %q \"d\" {\n  instance_id = %d\n  id = %s.s.id\n}\n", kind, id, kind))
+		w.do("read with data source", c, "apply", "-auto-approve")
+		w.write("main.tf", conf("second"))
+		w.do("change description", c, "apply", "-auto-approve")
+	})
+}
+
+func TestCmpImageGone(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, fake, c := setup(t, official)
+		link := "url"
+		if official {
+			link = "image_url"
+		}
+		conf := func(v string) string {
+			return "resource \"contabo_image\" \"i\" {\n  name = \"i\"\n  description = \"d\"\n  os_type = \"Linux\"\n  version = \"" + v + "\"\n  " + link + " = \"https://example.com/a.qcow2\"\n}\n"
+		}
+		w.write("main.tf", conf("1"))
+		w.run("init")
+		w.do("create", c, "apply", "-auto-approve")
+		w.write("main.tf", conf("2"))
+		w.do("change version", c, "apply", "-auto-approve")
+		w.do("plan after changing version", c, "plan")
+		for _, id := range fake.ImageIDs() {
+			fake.RemoveImage(id)
+		}
+		w.do("plan after the image was deleted elsewhere", c, "plan")
+	})
+}
+
+func TestCmpFirewall(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, fake, c := setup(t, official)
+		a, b := fake.AddInstance("a"), fake.AddInstance("b")
+		conf := func(ids ...int64) string {
+			if official {
+				return fmt.Sprintf(`resource "contabo_firewall" "f" {
+  name = "f"
+  status = "active"
+  instance_ids = %s
+  rules {
+    inbound {
+      protocol = "tcp"
+      action = "accept"
+      status = "active"
+      dest_ports = ["22"]
+      src_cidr { ipv4 = ["203.0.113.7/32"] }
+    }
+  }
+}
+`, strings.ReplaceAll(fmt.Sprint(ids), " ", ","))
+			}
+			s := `resource "contabo_firewall" "f" {
+  name = "f"
+  rules = { inbound = [{ protocol = "tcp", dest_ports = ["22"], src_cidr = { ipv4 = ["203.0.113.7/32"] } }] }
+}
+`
+			for _, id := range ids {
+				s += fmt.Sprintf("resource \"contabo_firewall_assignment\" \"s%d\" {\n  firewall_id = contabo_firewall.f.id\n  instance_id = %d\n}\n", id, id)
+			}
+			return s
+		}
+		w.write("main.tf", conf(a))
+		w.run("init")
+		w.do("create on one server", c, "apply", "-auto-approve")
+		w.do("plan again", c, "plan")
+		w.write("main.tf", conf(a, b))
+		w.do("add a second server", c, "apply", "-auto-approve")
+		// What the author of an open pull request to the official repository reports the real API to send.
+		c.after = func(r *http.Request, resp *http.Response) {
+			if strings.HasPrefix(r.URL.Path, "/v1/firewalls/") && r.Method == "GET" {
+				raw, _ := io.ReadAll(resp.Body)
+				var v map[string]any
+				_ = json.Unmarshal(raw, &v)
+				if d, ok := v["data"].([]any); ok && len(d) == 1 {
+					d[0].(map[string]any)["instances"] = fmt.Sprintf("[%d]", a)
+				}
+				raw, _ = json.Marshal(v)
+				resp.Body = io.NopCloser(strings.NewReader(string(raw)))
+				resp.ContentLength = int64(len(raw))
+				resp.Header.Set("Content-Length", fmt.Sprint(len(raw)))
+			}
+		}
+		w.do("plan when instances is a text", c, "plan")
+	})
+}
+
+func TestCmpFirewallRefusedAssignment(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, fake, c := setup(t, official)
+		a := fake.AddInstance("a")
+		conf := fmt.Sprintf(`resource "contabo_firewall" "f" {
+  name = "f"
+  status = "active"
+  instance_ids = [%d]
+  rules {}
+}
+`, a)
+		if !official {
+			conf = fmt.Sprintf(`resource "contabo_firewall" "f" {
+  name = "f"
+  rules = { inbound = [] }
+}
+resource "contabo_firewall_assignment" "s" {
+  firewall_id = contabo_firewall.f.id
+  instance_id = %d
+}
+`, a)
+		}
+		w.write("main.tf", conf)
+		w.run("init")
+		fake.Refuse("assignInstanceFirewall")
+		w.do("create, assignment refused", c, "apply", "-auto-approve")
+		w.do("state", c, "state", "list")
+	})
+}
+
+func TestCmpRetry(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		w.write("main.tf", "resource \"contabo_tag\" \"t\" {\n  name = \"t\"\n  color = \"#0A78C3\"\n}\n")
+		w.run("init")
+		n := 0
+		c.alter = func(r *http.Request, rw http.ResponseWriter) bool {
+			if r.Method == "POST" && r.URL.Path == "/v1/tags" && n == 0 {
+				n++
+				rw.Header().Set("Retry-After", "2")
+				rw.WriteHeader(429)
+				fmt.Fprint(rw, `{"statusCode":429,"message":"Too many requests"}`)
+				return true
+			}
+			return false
+		}
+		w.do("429 with Retry-After: 2 to the first create", c, "apply", "-auto-approve")
+		n = 0
+		c.alter = func(r *http.Request, rw http.ResponseWriter) bool {
+			if r.Method == "GET" && n < 1 {
+				n++
+				rw.WriteHeader(502)
+				fmt.Fprint(rw, `<html>Bad Gateway</html>`)
+				return true
+			}
+			return false
+		}
+		w.do("502 to the first read", c, "plan")
+		c.alter = nil
+	})
+}
+
+func TestCmpSecretType(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		conf := func(k string) string {
+			return "resource \"contabo_secret\" \"s\" {\n  name = \"s\"\n  type = \"" + k + "\"\n  value = \"Str0ng!Passw0rd\"\n}\n"
+		}
+		w.write("main.tf", conf("password"))
+		w.run("init")
+		w.do("plan shows the value?", c, "plan")
+		w.run("apply", "-auto-approve")
+		c.take()
+		w.write("main.tf", conf("ssh"))
+		w.do("change type", c, "apply", "-auto-approve")
+		w.do("plan after changing type", c, "plan")
+	})
+}
+
+var _ = contabo.InstanceStatusRunning
+
+func TestCmpExisting(t *testing.T) {
+	t.Run("official", func(t *testing.T) {
+		w, fake, c := setup(t, true)
+		id := fake.AddInstance("made-in-the-panel")
+		w.write("main.tf", fmt.Sprintf("resource \"contabo_instance\" \"a\" {\n  existing_instance_id = \"%d\"\n  display_name = \"x\"\n  image_id = %q\n}\n", id, img1))
+		w.run("init")
+		w.do("adopt with existing_instance_id, image as it is", c, "apply", "-auto-approve")
+	})
+}
+
+func TestCmpCreateDefaults(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		w.write("main.tf", "resource \"contabo_instance\" \"a\" {}\n")
+		w.run("init")
+		w.do("the empty resource of the official documentation", c, "apply", "-auto-approve")
+	})
+}
+
+func TestCmpPrivateNetwork(t *testing.T) {
+	t.Run("official", func(t *testing.T) {
+		w, fake, c := setup(t, true)
+		a := fake.AddInstance("a")
+		conf := func(region string) string {
+			return fmt.Sprintf("resource \"contabo_private_network\" \"n\" {\n  name = \"n\"\n  region = %q\n  instance_ids = [%d]\n}\n", region, a)
+		}
+		w.write("main.tf", conf("EU"))
+		w.run("init")
+		w.do("create with a server", c, "apply", "-auto-approve")
+		w.write("main.tf", conf("SIN"))
+		w.do("change region", c, "apply", "-auto-approve")
+		w.do("plan after that", c, "plan")
+	})
+}
+
+func TestCmpDestroyStorage(t *testing.T) {
+	each(t, func(t *testing.T, official bool) {
+		w, _, c := setup(t, official)
+		w.write("main.tf", "resource \"contabo_object_storage\" \"o\" {\n  region = \"EU\"\n  total_purchased_space_tb = 0.5\n  display_name = \"o\"\n}\n")
+		w.run("init")
+		w.do("order", c, "apply", "-auto-approve")
+		w.do("plan again", c, "plan")
+		w.do("destroy", c, "destroy", "-auto-approve")
+		w.do("state", c, "state", "list")
+	})
+}
+
+// The log of the plugin shows why nothing is sent.
+func TestCmpDestroyServerLog(t *testing.T) {
+	w, fake, c := setup(t, true)
+	fake.AddInstance("x")
+	w.write("main.tf", fmt.Sprintf(srv, "a", img1, "V153", "one"))
+	w.run("init")
+	w.run("apply", "-auto-approve")
+	c.take()
+	w.do("destroy", c, "destroy", "-auto-approve")
+	w.do("destroy again", c, "destroy", "-auto-approve")
+	w.do("state", c, "state", "list")
+}
+
+func TestCmpFirewallData(t *testing.T) {
+	w, fake, c := setup(t, true)
+	fake.AddFirewall("f")
+	w.write("main.tf", "data \"contabo_firewall\" \"f\" {\n  name = \"f\"\n  status = \"active\"\n}\noutput \"x\" {\n  value = data.contabo_firewall.f.id\n}\n")
+	w.run("init")
+	w.do("data source by its required arguments", c, "apply", "-auto-approve")
+}
+
+func TestCmpAdditionalIPs(t *testing.T) {
+	w, fake, c := setup(t, true)
+	id := fake.AddInstance("x")
+	fake.ChangeInstance(id, func(i *contabo.InstanceResponse) {
+		i.AdditionalIps = []contabo.AdditionalIp{{V4: contabo.IpV43{Ip: "192.0.2.99", NetmaskCidr: 24, Gateway: "192.0.2.1"}}}
+	})
+	w.write("main.tf", fmt.Sprintf("data \"contabo_instance\" \"i\" {\n  id = \"%d\"\n}\n", id))
+	w.run("init")
+	w.do("data source of a server with an additional address", c, "apply", "-auto-approve")
+}
+
+func TestCmpSnapshotImport(t *testing.T) {
+	w, fake, c := setup(t, true)
+	id := fake.AddInstance("x")
+	snap := fake.AddSnapshot(id, "one")
+	w.write("main.tf", "resource \"contabo_instance_snapshot\" \"s\" {\n  name = \"one\"\n}\n")
+	w.run("init")
+	w.do("import by snapshot id", c, "import", "contabo_instance_snapshot.s", snap)
+}
