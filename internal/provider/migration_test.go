@@ -26,7 +26,7 @@ import (
 var migrateFrom = flag.String("migrate-from", "", "version of Contabo's own provider, such as 0.1.44, to begin the migration with; "+
 	"it is downloaded from the OpenTofu registry")
 
-// The two tests here carry out docs/guides/migration.md with the example files
+// The first two tests here carry out docs/guides/migration.md with the example files
 // it shows, through the same commands a user types. A wrong step in it could
 // make somebody cancel a server, so change the guide and the tests together.
 
@@ -105,11 +105,69 @@ data "contabo_tag" "production" {
 		onlyRead(t, calls, fake.Calls())
 	})
 
+	t.Run("what the guide warns of", func(t *testing.T) { contabosProviderTraps(t, pin) })
+
+	login := filepath.Join(w.home, ".cache/contabo/terraform/token")
+	if _, err := os.Stat(login); err != nil {
+		t.Errorf("the guide says that Contabo's provider leaves its login behind: %v", err)
+	}
 	// What the guide says comes back after every apply.
 	migrate(t, w, fake, after, map[string][]string{
 		"contabo_firewall.web":          {"rules"},
 		"contabo_object_storage.backup": {"region"},
 	})
+	if _, err := os.Stat(login); !os.IsNotExist(err) {
+		t.Errorf("the login of Contabo's provider is still there after step 8: %v", err)
+	}
+}
+
+// contabosProviderTraps shows that Contabo's provider does what the guide says of
+// it. It has objects of its own, because some of them end up in a state from which
+// no migration should start.
+func contabosProviderTraps(t *testing.T, pin func(string) string) {
+	fake := fakeapi.New(t)
+	w := newWorkspace(t, fake)
+	const loose = `
+resource "contabo_firewall" "loose" {
+  name   = "loose"
+  status = "active"
+  rules {
+    inbound {
+      protocol   = "tcp"
+      dest_ports = ["25"]
+      src_cidr {
+        ipv4 = ["0.0.0.0/0"]
+      }
+    }
+  }
+}
+`
+	config := pin(migrationExamples(t, "before")) + loose
+	w.write("main.tf", config)
+	w.run("init")
+	w.run("apply", "-auto-approve")
+	if n := fake.Calls()["upgradeInstance"]; n != 1 {
+		t.Errorf("the private networking add-on was ordered %d times, want once", n)
+	}
+	if rules := fake.FirewallRules(w.ids()["contabo_firewall.loose"]); len(rules) != 0 {
+		t.Errorf("a rule without action and status was sent: %v", rules)
+	}
+
+	for resource, call := range map[string]string{
+		"contabo_instance.web":          "cancelInstance",
+		"contabo_object_storage.backup": "CancelObjectStorage",
+	} {
+		if out, code := w.try("destroy", "-auto-approve", "-target="+resource); code == 0 || fake.Calls()[call] != 0 {
+			t.Errorf("destroying %s: exit code %d, %s called %d times, want an error and no call\n%s", resource, code, call, fake.Calls()[call], out)
+		}
+	}
+
+	w.run("apply", "-auto-approve") // brings back what the destroys above did take away
+	installed := fake.Calls()["reinstallInstance"]
+	w.write("main.tf", strings.Replace(config, "#cloud-config", "#cloud-config\\n", 1))
+	if out := w.run("apply", "-auto-approve"); fake.Calls()["reinstallInstance"] != installed+1 || strings.Contains(out, "Warning") {
+		t.Errorf("another user_data has to install the server again without a warning; installed %d times\n%s", fake.Calls()["reinstallInstance"]-installed, out)
+	}
 }
 
 var (
@@ -192,7 +250,7 @@ func migrate(t *testing.T, w workspace, fake *fakeapi.Server, after string, unse
 			t.Fatalf("the migration plans %v\n%s", plan.dangers, plan.text)
 		}
 		announced := map[string][]string{
-			"contabo_instance.web":  {"root_password", "user_data"},
+			"contabo_instance.web":  {"private_networking_add_on", "root_password", "user_data"},
 			"contabo_secret.root":   {"value"},
 			"contabo_secret.laptop": {"value"},
 			"contabo_firewall.web":  {"rules"},
@@ -372,6 +430,327 @@ import {
 				t.Errorf("after a change, the backup add-on was ordered %d times, want once", n)
 			}
 		})
+	}
+}
+
+// TestMigrationOrdersTheAddOnOnce imports a server for which Contabo's provider
+// has ordered the private networking add-on.
+func TestMigrationOrdersTheAddOnOnce(t *testing.T) {
+	fake := fakeapi.New(t)
+	id := fake.AddInstance("web")
+	const addOn = "private_networking_add_on = true"
+	write := func(w workspace, name, more string) {
+		w.write("main.tf", readExample(t, "provider/after.tf")+fmt.Sprintf(`
+resource "contabo_instance" "web" {
+  display_name = %q
+  %s
+}
+
+import {
+  to = contabo_instance.web
+  id = "%d"
+}
+`, name, more, id))
+	}
+	apply := func(w workspace, name, more string) int {
+		t.Helper()
+		before := fake.Calls()["upgradeInstance"]
+		write(w, name, more)
+		w.run("apply", "-auto-approve")
+		return fake.Calls()["upgradeInstance"] - before
+	}
+	start := newWorkspace(t, fake)
+	write(start, "web", "")
+	start.run("init")
+
+	inTime := start.in(t)
+	if n := apply(inTime, "web", addOn) + apply(inTime, "renamed", addOn); n != 0 {
+		t.Errorf("written down before the import, the add-on was ordered %d times, want never", n)
+	}
+
+	late := start.in(t)
+	if n := apply(late, "web", "") + apply(late, "renamed again", ""); n != 0 {
+		t.Errorf("without the argument, the add-on was ordered %d times", n)
+	}
+	saved := late.in(t)
+	if n := apply(late, "renamed again", addOn); n != 1 {
+		t.Errorf("written down after a change, the add-on was ordered %d times; the guide warns of one more order", n)
+	}
+
+	saved.run("state", "rm", "contabo_instance.web")
+	if n := apply(saved, "renamed again", addOn) + apply(saved, "web", addOn); n != 0 {
+		t.Errorf("after importing the server again, the add-on was ordered %d times, want never", n)
+	}
+}
+
+// TestMigrationFirewallRules imports a firewall whose ports are written in another
+// order, and then one with a rule that Contabo's provider never sent.
+func TestMigrationFirewallRules(t *testing.T) {
+	fake := fakeapi.New(t)
+	any4 := []string{"0.0.0.0/0"}
+	id := fake.AddFirewall("web", contabo.FirewallRuleRequest{
+		Protocol: "tcp", DestPorts: []string{"22", "443", "8080"}, SrcCidr: contabo.SrcCidr{Ipv4: &any4}, Action: "accept", Status: "active",
+	})
+	w := newWorkspace(t, fake)
+	write := func(more string) {
+		w.write("main.tf", readExample(t, "provider/after.tf")+fmt.Sprintf(`
+resource "contabo_firewall" "web" {
+  name = "web"
+  rules = {
+    inbound = [
+      { protocol = "tcp", dest_ports = ["8080", "22", "443"], src_cidr = { ipv4 = ["0.0.0.0/0"] } },
+      %s
+    ]
+  }
+}
+
+import {
+  to = contabo_firewall.web
+  id = %q
+}
+`, more, id))
+	}
+	write("")
+	w.run("init")
+	plan := w.plan()
+	if !regexp.MustCompile(`(?s)- "8080".*\+ "8080"|\+ "8080".*- "8080"`).MatchString(plan.text) {
+		t.Errorf("another order of the ports does not show as the guide says:\n%s", plan.text)
+	}
+	if !reflect.DeepEqual(plan.firewallRules[0], plan.firewallRules[1]) {
+		t.Errorf("another order changes what the firewall lets through: %v", plan.firewallRules)
+	}
+
+	write(`{ protocol = "tcp", dest_ports = ["25"], src_cidr = { ipv4 = ["0.0.0.0/0"] } },`)
+	plan = w.plan()
+	if !regexp.MustCompile(`(?s)\+ \{\s+\+ action .*\+ "25"`).MatchString(plan.text) {
+		t.Errorf("the plan does not show the rule without action and status as added:\n%s", plan.text)
+	}
+	w.run("apply", planFile)
+	if rules := fake.FirewallRules(id); len(rules) != 2 || rules[1].Action != "accept" || rules[1].Status != "active" {
+		t.Errorf("the rule without action and status is not in effect: %v", rules)
+	}
+}
+
+// TestMigrationRefusesOldArguments holds the tables of the guide against the
+// provider: what they call refused or gone has to be an error.
+func TestMigrationRefusesOldArguments(t *testing.T) {
+	const (
+		server   = "resource \"contabo_instance\" \"x\" {\n  %s\n}\n"
+		firewall = "resource \"contabo_firewall\" \"x\" {\n  name  = \"x\"\n  rules = { inbound = [%s] }\n}\n"
+		network  = "resource \"contabo_private_network\" \"x\" {\n  %s\n}\n"
+		image    = "resource \"contabo_image\" \"x\" {\n  name    = \"x\"\n  url     = %q\n  os_type = \"Linux\"\n  version = \"1\"\n}\n"
+		storage  = "resource \"contabo_object_storage\" \"x\" {\n  region                   = %q\n  total_purchased_space_tb = 0.5\n  %s\n}\n"
+		snapshot = "resource \"contabo_snapshot\" \"x\" {\n  %s\n}\n"
+		secret   = "resource \"contabo_secret\" \"x\" {\n  name  = \"x\"\n  type  = \"password\"\n  value = \"Str0ng!Passw0rd\"\n}\n"
+		tag      = "resource \"contabo_tag\" \"x\" {\n  name  = \"x\"\n  color = %q\n}\n"
+		assigned = "resource \"contabo_tag_assignment\" \"x\" {\n  tag_id        = 1\n  resource_type = \"instance\"\n  resource_id   = \"1\"\n}\n"
+	)
+	show := func(expression string) string { return "output \"x\" {\n  value = " + expression + "\n}\n" }
+	goodImage, goodStorage := fmt.Sprintf(image, "https://example.com/x.iso"), fmt.Sprintf(storage, "EU", "")
+	w := newWorkspace(t, fakeapi.New(t))
+	head := readExample(t, "provider/after.tf")
+	w.write("main.tf", head)
+	w.run("init")
+	for _, c := range []struct{ what, config, seen string }{
+		{"numbers as keys of for_each", fmt.Sprintf(server, "") + "resource \"contabo_tag\" \"y\" {\n  for_each = toset([contabo_instance.x.id])\n  name     = each.key\n  color    = \"#0A78C3\"\n}\n", `Invalid for_each`},
+		{"period", fmt.Sprintf(server, "period = 3"), `period value must be one of`},
+		{"license", fmt.Sprintf(server, `license = "Plesk"`), `license value must be one of`},
+		{"cancel_date", fmt.Sprintf(server, `cancel_date = "2027-01-01"`), `cancel_date`},
+		{"add_ons", fmt.Sprintf(server, "add_ons = []"), `add_ons`},
+		{"existing_instance_id", fmt.Sprintf(server, `existing_instance_id = "1"`), `existing_instance_id`},
+		{"last_updated of a server", fmt.Sprintf(server, "") + show("contabo_instance.x.last_updated"), `Unsupported attribute`},
+		{"one of the ssh_keys", fmt.Sprintf(server, "") + show("contabo_instance.x.ssh_keys[0]"), `Invalid index`},
+		{"user_data in an output", fmt.Sprintf(server, `user_data = "x"`) + show("contabo_instance.x.user_data"), `sensitive`},
+		{"value in an output", secret + show("contabo_secret.x.value"), `sensitive`},
+		{"a rule that drops", fmt.Sprintf(firewall, `{ protocol = "", action = "drop" }`), `action value must be one of`},
+		{"no protocol", fmt.Sprintf(firewall, `{ dest_ports = ["22"] }`), `"protocol" is required`},
+		{"any protocol", fmt.Sprintf(firewall, `{ protocol = "any" }`), `protocol value must be one of`},
+		{"instances_status", fmt.Sprintf(firewall, "") + show("contabo_firewall.x.instances_status"), `Unsupported attribute`},
+		{"another file", fmt.Sprintf(image, "https://example.com/latest"), `url must be an http or https link`},
+		{"last_updated of an image", goodImage + show("contabo_image.x.last_updated"), `Unsupported attribute`},
+		{"auto_scaling without a limit", fmt.Sprintf(storage, "EU", `auto_scaling = { state = "disabled" }`), `"size_limit_tb"\s+is required`},
+		{"error_message in auto_scaling", goodStorage + show("contabo_object_storage.x.auto_scaling.error_message"), `Unsupported attribute`},
+		{"a region in words", fmt.Sprintf(storage, "European Union", ""), `region value must be one of`},
+		{"no name of a network", fmt.Sprintf(network, ""), `"name" is required`},
+		{"a name of a network", fmt.Sprintf(network, `name = "my net"`), `name may only contain`},
+		{"instances of a network", fmt.Sprintf(network, `name = "x"`) + show("contabo_private_network.x.instances"), `Unsupported attribute`},
+		{"updated_at of a network", fmt.Sprintf(network, `name = "x"`) + show("contabo_private_network.x.updated_at"), `Unsupported attribute`},
+		{"no server of a snapshot", fmt.Sprintf(snapshot, `name = "x"`), `"instance_id" is required`},
+		{"no name of a snapshot", fmt.Sprintf(snapshot, "instance_id = 1"), `"name" is required`},
+		{"a name of a snapshot", fmt.Sprintf(snapshot, "instance_id = 1\n  name = \"before_upgrade\""), `name may contain only`},
+		{"an empty description", fmt.Sprintf(snapshot, "instance_id = 1\n  name = \"x\"\n  description = \"\""), `description string length`},
+		{"a short colour", fmt.Sprintf(tag, "#fff"), `color must be a #`},
+		{"id of a tag assignment", assigned + show("contabo_tag_assignment.x.id"), `Unsupported attribute`},
+	} {
+		w.write("main.tf", head+c.config)
+		out, code := w.try("validate")
+		if code == 0 { // OpenTofu 1.11 finds some of them only here
+			out, code = w.try("plan")
+		}
+		if code == 0 || !regexp.MustCompile(c.seen).MatchString(strings.Join(strings.Fields(out), " ")) {
+			t.Errorf("%s: exit code %d, want an error with %q\n%s", c.what, code, c.seen, out)
+		}
+	}
+	w.write("main.tf", head+goodImage+goodStorage+secret+assigned+fmt.Sprintf(server, `user_data = "x"`)+
+		fmt.Sprintf(firewall, "")+fmt.Sprintf(network, `name = "x"`)+fmt.Sprintf(snapshot, "instance_id = 1\n  name = \"before-upgrade\"")+fmt.Sprintf(tag, "#ffffff"))
+	w.run("validate") // so that none of the errors above has another cause
+}
+
+// TestMigrationDataSources reads everything that the guide says is called
+// otherwise in a data source.
+func TestMigrationDataSources(t *testing.T) {
+	fake := fakeapi.New(t)
+	w := newWorkspace(t, fake)
+	w.write("main.tf", importBlocks.ReplaceAllString(migrationExamples(t, "after"), "")+`
+locals {
+  seen = {
+    server          = data.contabo_instance.web.ip_config.v4.ip == contabo_instance.web.ip_config.v4.ip
+    further_address = data.contabo_instance.web.additional_ips[0].v4.ip == "192.0.2.99"
+    image           = data.contabo_image.alpine.last_modified_date != ""
+    firewall        = data.contabo_firewall.web.instances[*].instance_id == tolist([contabo_instance.web.id])
+    firewall_status = data.contabo_firewall.web.instance_status[0].status != ""
+    firewalls       = data.contabo_firewalls.web.firewalls[0].id == contabo_firewall.web.id
+    network         = data.contabo_private_network.backend.instances[*].instance_id == tolist([contabo_instance.web.id])
+    network_address = data.contabo_private_network.backend.instances[0].private_ip_config.v4[0].ip == contabo_private_network_assignment.web.private_ips[0]
+    storage         = data.contabo_object_storage.backup.region_name != "" && data.contabo_object_storage.backup.auto_scaling.state == "enabled"
+    storages        = data.contabo_object_storages.backup.object_storages[0].id == contabo_object_storage.backup.id
+    snapshot        = data.contabo_snapshot.before_upgrade.name == "before-upgrade"
+    secret          = nonsensitive(data.contabo_secret.root.value != "")
+    tag             = data.contabo_tag.production.name == "production"
+    tag_assignment  = data.contabo_tag_assignment.web.tag_name == "production"
+  }
+}
+
+output "missed" {
+  value = [for name, seen in local.seen : name if !seen]
+}
+
+data "contabo_instance" "web" {
+  id = contabo_instance.web.id
+}
+
+data "contabo_image" "alpine" {
+  id = contabo_image.alpine.id
+}
+
+data "contabo_firewall" "web" {
+  id         = contabo_firewall.web.id
+  depends_on = [contabo_firewall_assignment.web]
+}
+
+data "contabo_firewalls" "web" {
+  name       = "web"
+  depends_on = [contabo_firewall.web]
+}
+
+data "contabo_private_network" "backend" {
+  id         = contabo_private_network.backend.id
+  depends_on = [contabo_private_network_assignment.web]
+}
+
+data "contabo_object_storage" "backup" {
+  id = contabo_object_storage.backup.id
+}
+
+data "contabo_object_storages" "backup" {
+  display_name = "backup"
+  depends_on   = [contabo_object_storage.backup]
+}
+
+data "contabo_snapshot" "before_upgrade" {
+  instance_id = contabo_instance.web.id
+  id          = contabo_snapshot.before_upgrade.id
+}
+
+data "contabo_secret" "root" {
+  id = contabo_secret.root.id
+}
+
+data "contabo_tag" "production" {
+  id = contabo_tag.production.id
+}
+
+data "contabo_tag_assignment" "web" {
+  tag_id        = contabo_tag_assignment.web.tag_id
+  resource_type = contabo_tag_assignment.web.resource_type
+  resource_id   = contabo_tag_assignment.web.resource_id
+}
+`)
+	w.run("init")
+	w.run("apply", "-auto-approve", "-target=contabo_instance.web")
+	server, err := strconv.ParseInt(w.ids()["contabo_instance.web"], 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.ChangeInstance(server, func(i *contabo.InstanceResponse) {
+		i.AdditionalIps = []contabo.AdditionalIp{{V4: contabo.IpV43{Ip: "192.0.2.99", NetmaskCidr: 24, Gateway: "192.0.2.1"}}}
+	})
+	w.run("apply", "-auto-approve")
+	if missed := strings.TrimSpace(w.run("output", "-json", "missed")); missed != "[]" {
+		t.Errorf("not what the guide says of the data sources: %s", missed)
+	}
+}
+
+// TestMigrationCancelsAfterwards imports a server and an object storage and then
+// destroys them, which Contabo's provider cannot do.
+func TestMigrationCancelsAfterwards(t *testing.T) {
+	fake := fakeapi.New(t)
+	w := newWorkspace(t, fake)
+	server := fake.AddInstance("web")
+	provider, kept := readExample(t, "provider/after.tf"), fmt.Sprintf(`
+resource "contabo_instance" "web" {
+  display_name = "web"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+import {
+  to = contabo_instance.web
+  id = "%d"
+}
+`, server)
+	storage := importBlocks.ReplaceAllString(readExample(t, "object_storage/after.tf"), "")
+	w.write("main.tf", provider+kept+storage)
+	w.run("init")
+	w.run("apply", "-auto-approve")
+
+	calls := fake.Calls()
+	if out, code := w.try("destroy", "-auto-approve"); code == 0 || !strings.Contains(out, "prevent_destroy") {
+		t.Errorf("prevent_destroy does not stop a destroy; exit code %d\n%s", code, out)
+	}
+	onlyRead(t, calls, fake.Calls())
+
+	w.write("main.tf", provider)
+	w.run("apply", "-auto-approve")
+	if now := fake.Calls(); now["cancelInstance"] != 1 || now["CancelObjectStorage"] != 1 {
+		t.Errorf("without their blocks, the server was cancelled %d times and the object storage %d times, want once each",
+			now["cancelInstance"], now["CancelObjectStorage"])
+	}
+}
+
+// TestMigrationWithoutASnapshot imports a snapshot that Contabo has deleted.
+func TestMigrationWithoutASnapshot(t *testing.T) {
+	fake := fakeapi.New(t)
+	server := fake.AddInstance("web")
+	id := fake.AddSnapshot(server, "before-upgrade")
+	fake.RemoveSnapshot(server, id)
+	w := newWorkspace(t, fake)
+	w.write("main.tf", readExample(t, "provider/after.tf")+fmt.Sprintf(`
+resource "contabo_snapshot" "before_upgrade" {
+  instance_id = %d
+  name        = "before-upgrade"
+}
+
+import {
+  to = contabo_snapshot.before_upgrade
+  id = "%d/%s"
+}
+`, server, server, id))
+	w.run("init")
+	if out, code := w.try("plan"); code == 0 || !strings.Contains(out, "non-existent") {
+		t.Errorf("the plan has to fail over a snapshot that is gone; exit code %d\n%s", code, out)
 	}
 }
 
@@ -579,22 +958,23 @@ func migrationExamples(t *testing.T, side string) string {
 
 // workspace is a directory in which tofu runs as it does for a user.
 type workspace struct {
-	t   *testing.T
-	dir string
-	env []string
+	t    *testing.T
+	dir  string
+	home string
+	env  []string
 }
 
 // newWorkspace lets tofu find this build under the address of the released
 // provider, so that `tofu init` installs it as it would a release.
 func newWorkspace(t *testing.T, fake *fakeapi.Server) workspace {
 	t.Helper()
-	const version = "999.0.0" // above every release
+	const version = "0.999.0" // above every release the examples allow
 	mirror := t.TempDir()
 	binary := filepath.Join(mirror, "registry.opentofu.org/ezintz/contabo", version, runtime.GOOS+"_"+runtime.GOARCH, "terraform-provider-contabo_v"+version)
 	if out, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	w := workspace{t: t, dir: t.TempDir()}
+	w := workspace{t: t, dir: t.TempDir(), home: t.TempDir()}
 	settings := filepath.Join(t.TempDir(), "tofurc")
 	if err := os.WriteFile(settings, fmt.Appendf(nil, `
 provider_installation {
@@ -619,7 +999,7 @@ variable "root_password" {}
 		"TF_CLI_ARGS=-no-color",
 		// Contabo's provider keeps its login in the home directory and would
 		// use one it finds there.
-		"HOME="+t.TempDir(),
+		"HOME="+w.home,
 		"TF_CLI_CONFIG_FILE="+settings,
 		"CNTB_API="+fake.URL, "CNTB_OAUTH2_TOKEN_URL="+fake.TokenURL,
 		"CONTABO_API_URL="+fake.URL, "CONTABO_TOKEN_URL="+fake.TokenURL,
@@ -633,7 +1013,7 @@ variable "root_password" {}
 // in copies the workspace for a subtest, which may then do as it likes.
 func (w workspace) in(t *testing.T) workspace {
 	t.Helper()
-	copied := workspace{t: t, dir: filepath.Join(t.TempDir(), "copy"), env: w.env}
+	copied := workspace{t: t, dir: filepath.Join(t.TempDir(), "copy"), home: w.home, env: w.env}
 	if err := os.CopyFS(copied.dir, os.DirFS(w.dir)); err != nil {
 		t.Fatal(err)
 	}
