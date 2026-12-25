@@ -155,6 +155,41 @@ empty and the state unchanged; anything else is what users would see after
 raising the version. An argument with a default is also left out of one entry, and
 an argument whose change makes a new object is changed in `planChanges`.
 
+## Commit messages
+
+Commit messages and titles of pull requests follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+`<type>(<area>): <what the change does>`, for example
+`fix(network): leave out the rule Contabo adds to every firewall`. After the colon comes a
+plain imperative sentence that begins in lower case and has no full stop. The area is one
+of those listed under "Where things go" and is left out when the change is not about one.
+
+- `feat` and `fix` are for what users of the provider notice: something new, or something
+  that was wrong.
+- Everything else is `docs`, `test`, `refactor`, `perf`, `build` (the Makefile, the
+  generated client, dependencies), `ci` or `chore`.
+- A change that breaks a configuration or a state that worked has `!` before the colon and
+  a last paragraph `BREAKING CHANGE: …` that says what users have to do.
+
+The body says why, what was seen, and what was tested with which result.
+
+## Version numbers
+
+Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the tag is
+the version with a `v` in front. What the promise covers is what users write or keep: the
+names and meaning of resources, data sources, arguments and attributes, the ids for an
+import, the state, the settings of the provider with their environment variables, and the
+oldest OpenTofu version that works.
+
+| The release has | before 1.0.0 | from 1.0.0 on |
+| --- | --- | --- |
+| a breaking change | 0.**x**.0 | **x**.0.0 |
+| a `feat` | 0.**x**.0 | 1.**x**.0 |
+| only a `fix` or a `perf` | 0.2.**x** | 1.0.**x** |
+
+The highest row that applies decides. The other types need no release of their own, except
+when an updated dependency closes a vulnerability in the plugin: that counts as a `fix`.
+
 ## A release
 
 The text of a release is `release-notes/<tag>.md`, for example
