@@ -7,11 +7,15 @@ description: |-
 
 # Moving from Contabo's own provider
 
-Contabo publishes a provider of its own, `contabo/contabo`. Its resources have
-nearly the same names as the ones here, but other arguments and another state, so
-changing `source` alone does not work. The way over is to make OpenTofu forget
-the objects and to import them again. Neither changes anything at Contabo: the
-servers keep running.
+This guide leads from version 0.1.44 of Contabo's own provider, `contabo/contabo`,
+to version 0.2.0 of this one, `ezintz/contabo`. You need OpenTofu 1.11 or later.
+Terraform is not supported: nothing here is tested with it, and this provider is not in
+its registry. If you use Terraform, change to OpenTofu before you begin.
+
+The resources of Contabo's provider have nearly the same names as the ones here, but
+other arguments and another state, so changing `source` alone does not work. The way
+over is to make OpenTofu forget the objects and to import them again. Neither changes
+anything at Contabo: the servers keep running.
 
 **What can go wrong is paid for.** A server missing from the imports is ordered a
 second time. A server whose configuration does not match is cancelled and
@@ -19,10 +23,12 @@ replaced, or installed again, which erases its disk. All of this shows in the
 plan, so do not apply one that differs from what [step 6](#6-check-the-plan)
 describes, and do not use `-auto-approve`.
 
-The steps and the examples were carried out from version 0.1.44 of Contabo's
-provider with OpenTofu, against a stand-in for Contabo's API and not against a
-real account. They cover resources in the root module without `count` or
-`for_each`.
+The steps and the examples were carried out with both providers against a stand-in for
+Contabo's API and not against a real account. They cover resources in the root module
+without `count` or `for_each`. What was done on a real account is the import alone,
+with version 0.1.0 of this provider: servers, an image, an object storage and a
+firewall with servers assigned to it were imported and planned without a
+difference.
 
 You need [jq](https://jqlang.org), which reads the plan in step 6. `jq --version`
 shows whether it is installed.
@@ -33,7 +39,19 @@ With Contabo's provider still in place, run `tofu plan` and settle what it shows
 so that later differences come from the move. Nobody else should apply this
 configuration until the move is done.
 
-Three differences come back after every apply, because Contabo's provider does not
+**Settle a difference by changing the configuration to what exists, not by applying it.**
+If the plan changes `image_id`, `ssh_keys`, `root_password`, `user_data` or
+`default_user` of a server, applying it with Contabo's provider installs the server
+again and erases its disk, and the plan does not warn of that. Such a difference can
+turn up without anybody having touched these arguments: when only `image_id` is changed,
+Contabo's provider installs the new image without the SSH keys, the password and the
+`user_data`.
+
+Some differences would come back after an apply anyway, because Contabo's provider never
+sends them: `product_id` of a server that was upgraded, `region` of a private network,
+`type` of a secret, `os_type` and `version` of an image. Write down what Contabo has.
+
+Three others also come back after every apply, because Contabo's provider does not
 recognise what Contabo answers. They can stay:
 
 - `contabo_firewall`: a rule with `protocol = "any"` is shown as if `protocol` were
@@ -61,7 +79,8 @@ tofu state list
 tofu state show contabo_instance.web
 ```
 
-Do the second for every address. Every resource shows its `id`. Write down a list
+Do the second for every address and keep what it prints: it is also what the
+configuration is compared with in step 5. Every resource shows its `id`. Write down a list
 of what will be imported, one line for each address as it will be called here, with
 its import id. The plan is compared with this list in step 6, so take the ids from
 the state, not from the customer panel or from a name: two objects can have the same
@@ -84,6 +103,10 @@ These are the ids to import by:
 | each of its `instance_ids` | `contabo_private_network_assignment` | `<private network id>/<instance id>` |
 | `contabo_object_storage_bucket` | none | see [Buckets](#buckets) |
 
+Contabo deletes a snapshot by itself on the day its `auto_delete_date` names. One that
+is gone cannot be imported, and the plan in step 6 fails over it. Leave it out of the
+new configuration.
+
 ## 4. Make OpenTofu forget the objects
 
 Name every address of Contabo's provider that `tofu state list` printed, those
@@ -105,9 +128,27 @@ Change the `provider` block and the resources as shown under
 [What to change](#what-to-change), add an `import` block for every object, and
 run `tofu init`.
 
-Give every server and object storage `prevent_destroy` while at it. It makes
-OpenTofu refuse a plan that would cancel one. It does not stop a second one from
-being ordered, nor a reinstallation.
+**Destroying works after the move.** Version 0.1.44 of Contabo's provider cannot cancel a
+server or an object storage: `tofu destroy` ends in an error and nothing is sent. This
+provider cancels them to the end of their term. A habit or a script that was harmless so
+far is no longer.
+
+Therefore give every server and object storage `prevent_destroy`, as the examples do. It
+makes OpenTofu refuse a plan that would cancel one. It does not stop a second one from
+being ordered, nor a reinstallation, and it does not help when the whole `resource` block
+is deleted, because it is deleted with it.
+
+Three things to look at while rewriting, because the plan alone does not make them plain:
+
+- **A server in a private network needs `private_networking_add_on = true` before it is
+  imported**, or the add-on may be ordered a second time later. See
+  [Private networks](#private-networks).
+- **A firewall rule without `action` or `status` opens a port here** that has been closed
+  until now. See [Firewalls](#firewalls).
+- **The configuration may not be what a server really has.** Contabo's provider reports a
+  reinstallation as done even if Contabo refused it, and records the new values.
+  `user_data` and `root_password` cannot be read back from Contabo, so neither provider
+  notices. If it matters, look on the server.
 
 ## 6. Check the plan
 
@@ -138,6 +179,8 @@ Go on only if all of this holds:
   the plan shows a mix-up of two objects that look alike: with the id of another
   secret of the same name, the summary is the same, the value is hidden, and the
   apply overwrites that other secret.
+- **No firewall gains a rule.** A whole rule with a `+` before each of its lines is one that
+  Contabo's provider never sent; see [Firewalls](#firewalls).
 - No warning says that a server "will be installed again and lose its data". The
   summary does not show this: a reinstallation counts as a change.
 - The only changes are these:
@@ -148,8 +191,12 @@ Go on only if all of this holds:
     configuration once more, so make sure that it is the current one. The plan does
     not show it when it is not.
   - `contabo_firewall`: a single address gains its length, such as `203.0.113.7` to
-    `203.0.113.7/32`. It means the same. No port, protocol or other address may
-    change.
+    `203.0.113.7/32`. It means the same. Ports and addresses can also be shown as removed
+    and added again within one rule, because they are lists here and their order counts
+    for OpenTofu, though not for Contabo. That is harmless as long as every value with a
+    `-` is there with a `+` too. No port, protocol or address may only go or only come.
+  - `contabo_snapshot` and `contabo_tag`: `name` or `color`, if you had to write another one
+    because the old one is refused here.
 
 ### If the plan shows something else
 
@@ -208,7 +255,9 @@ since the import:
 - **After that change**, which can be one in step 7, a new name or the case above,
   the arguments work as the page of `contabo_instance` says:
   `backup_add_on` and `private_networking_add_on` are ordered, and adding `license`, `period` or another
-  add-on cancels the server and orders a new one.
+  add-on cancels the server and orders a new one. If the answer to the order of an add-on
+  is lost on the way and Contabo's audit log does not show the order, the next applies fail
+  until you have said whether it was placed. The error says how.
 
 To order backups for a server that was imported without a change, change its
 `display_name` first, apply that, and only then add `backup_add_on = true`.
@@ -220,11 +269,17 @@ When the last plan is empty and you no longer want to go back:
 ```shell
 rm -f before-migration.tfstate migration.tfplan
 rm -f terraform.tfstate.backup terraform.tfstate.*.backup
+rm -f ~/.cache/contabo/terraform/token
 ```
 
 The second line is for a state in a local file: `tofu state rm` and `tofu state push`
 leave copies of it, with the same passwords. Delete plans saved under other names as
-well.
+well, and what you kept of the output of step 3.
+
+The third line deletes the login that Contabo's provider keeps on the disk between two
+runs. Do it on every machine that used the provider. This provider keeps its login in
+memory only. If Contabo's provider stays in use for [buckets](#buckets), it writes the
+file again at its next run.
 
 ## What to change
 
@@ -249,6 +304,12 @@ After:
 
 The values stay the same.
 
+Rename the environment variables wherever they are set, in CI too. For each of the four
+credentials that is neither in the `provider` block nor in its `CONTABO_*` variable, this
+provider looks into `~/.cntb.yaml`, the file of Contabo's command line tool `cntb`. A
+forgotten name therefore need not end in an error: the provider may work with the account
+that file belongs to.
+
 ### Servers
 
 Before:
@@ -268,7 +329,9 @@ After:
 - `product_id`, `region` and `image_id` have to be what the server has now. If it was
   upgraded in the customer panel, write the new product.
 - `existing_instance_id` does not exist; the `import` block does its work.
-- `cancel_date` and `add_ons` can only be read. Leave them out.
+- `cancel_date` and `add_ons` can only be read. Leave them out. Add-ons have arguments of
+  their own, such as `private_networking_add_on`.
+- `user_data` is sensitive here. An `output` that shows it needs `sensitive = true`.
 
 ### Images
 
@@ -285,6 +348,21 @@ After:
 ### Private networks
 
 `instance_ids` becomes one `contabo_private_network_assignment` for each server.
+
+**Write `private_networking_add_on = true` for each of these servers before you import
+it**, as the example under [Servers](#servers) does. A server needs this paid add-on to be
+in a private network. Contabo's provider orders it by itself; here it is ordered only when
+the argument asks for it.
+
+- With the argument in place at the import, the add-on is recorded as already there, and
+  nothing is ordered.
+- Without it, the import works as well. But if you change the server afterwards and add the
+  argument later, the add-on is ordered again. Whether Contabo refuses that or bills it
+  twice is not known.
+
+If you notice too late, do not add the argument. Leave it out for good, which changes
+nothing about the add-on the server has and which `add_ons` shows. Or let OpenTofu forget
+the server with `tofu state rm` and import it again with the argument in place.
 
 Before:
 
@@ -309,12 +387,30 @@ After:
 
 {{ tffile "examples/migration/firewall/after.tf" }}
 
+**Look for rules without `action` or without `status`: they open a port here.** Contabo's
+provider leaves such a rule out of what it sends, without a message, so it has never been
+in effect. Here `action` is `accept` and `status` is `active` when they are left out. The
+plan then adds a rule that lets traffic in. Delete such a rule from the configuration
+unless you want that. `tofu state show`, run with Contabo's provider in step 3, prints the
+rules as Contabo reported them.
+
+- Leave out every rule with `action = "drop"`; it is refused here. Contabo itself ends each
+  firewall with a rule that drops whatever no other rule accepts, and this provider does not
+  show it. If you wrote that rule down to end the difference described in step 1, nothing is
+  lost. A `drop` rule that names a port or a protocol shows in the plan as one to be
+  removed: check that no `accept` rule lets in what it kept out.
 - A single address needs its length: `203.0.113.7/32`, or `/128` for IPv6.
-- `protocol = "any"` is written as an empty text.
+- `protocol` has to be written down. `any`, and leaving it out, become an empty text:
+  `protocol = ""`.
+- Write ports and addresses in any order you like. If it is not the order Contabo has them
+  in, the plan shows them as removed and added, and the apply sends the same rules again.
+- `instances_status` does not exist. The data source `contabo_firewall` has it as
+  `instance_status`, and each `contabo_firewall_assignment` has a `status`.
 
 ### Object storages
 
-The block `auto_scaling` becomes an attribute, and its `error_message` goes away.
+The block `auto_scaling` becomes an attribute that needs both `state` and `size_limit_tb`.
+Its `error_message` is called `auto_scaling_error_message` and is beside it, not in it.
 
 Before:
 
@@ -326,7 +422,9 @@ After:
 
 ### Snapshots
 
-`contabo_instance_snapshot` is called `contabo_snapshot`.
+`contabo_instance_snapshot` is called `contabo_snapshot`. As Contabo's API demands, its name
+has at most 30 letters, digits, spaces and dashes: `before_upgrade` is refused,
+`before-upgrade` is not.
 
 Before:
 
@@ -338,8 +436,9 @@ After:
 
 ### Secrets, tags and tag assignments
 
-They keep their arguments and only need `import` blocks. The assignment has no
-`id` of its own here.
+They keep the names of their arguments and need `import` blocks. The `color` of a tag has to
+have six digits: `#ffffff`, not `#fff`. The `value` of a secret is sensitive here, so an
+`output` that shows it needs `sensitive = true`. The assignment has no `id` of its own.
 
 {{ tffile "examples/migration/secret/after.tf" }}
 
@@ -362,5 +461,60 @@ the bucket.
 
 ### Data sources
 
-Data sources hold nothing that could be lost and need no import. Several have other
-attributes here; `contabo_instance_snapshot` is called `contabo_snapshot`.
+Data sources hold nothing that could be lost and need no import.
+
+| Contabo's provider | What to change |
+| --- | --- |
+| `contabo_firewall` | It takes `id`, not `name` and `status`. To find one by name, use `contabo_firewalls`. `instances_status` is called `instance_status`, and `instance_ids` is gone: use `instances[*].instance_id`. |
+| `contabo_image` | `last_updated` is called `last_modified_date`. |
+| `contabo_instance` | `ip_config` is an object as in the resource, and `additional_ips_v4[0].ip` is `additional_ips[0].v4.ip`. `period`, `license`, `user_data` and `last_updated` are gone. |
+| `contabo_instance_snapshot` | It is called `contabo_snapshot`, and `instance_id` is required. |
+| `contabo_object_storage` | It takes only `id`. To find one by `display_name`, use `contabo_object_storages`. `region` is called `region_name`, and `auto_scaling` is an object: `auto_scaling[0].state` is `auto_scaling.state`. |
+| `contabo_object_storage_bucket` | None here. See [Buckets](#buckets). |
+| `contabo_private_network` | `instance_ids` is gone: use `instances[*].instance_id`. In `instances`, `private_ip_config[0].v4[0].ip` is `private_ip_config.v4[0].ip`. `updated_at` is gone. |
+| `contabo_secret` | `value` is sensitive, so an `output` that shows it needs `sensitive = true`. |
+| `contabo_tag` | Nothing. |
+| `contabo_tag_assignment` | It takes `tag_id`, `resource_type` and `resource_id`, not `id`. |
+
+The `id` of a server, private network, secret and tag is a number here.
+
+### All differences of the resources
+
+Attributes that only this provider has are left out, because they cannot break a
+configuration. "Gone" means that a reference to it is an error.
+
+| Resource | Contabo's provider | Here |
+| --- | --- | --- |
+| `contabo_instance`, `contabo_private_network`, `contabo_secret`, `contabo_tag` | `id` is a text | `id` is a number. It matters where the type counts: `toset([contabo_instance.web.id])` for a `for_each` needs `tostring()` around the id |
+| `contabo_firewall` | `instance_ids` | one `contabo_firewall_assignment` for each server |
+| | blocks `rules`, `inbound` and `src_cidr` | attributes |
+| | `protocol` may be left out or be `any` | required; any protocol is `""` |
+| | `action` may be `drop` | only `accept` |
+| | a rule without `action` or `status` is not sent | the rule is accepted and active |
+| | `dest_ports`, `ipv4` and `ipv6` are sets | lists |
+| | `ipv4` and `ipv6` take an address without a length | the length is required |
+| | `instances_status` | gone |
+| `contabo_image` | `image_url` | `url`, which has to be an `http` or `https` link to a `.qcow2` or `.iso` file. An image made from another address cannot be managed here |
+| | `last_updated` | `last_modified_date` |
+| `contabo_instance` | `ip_config[0].v4[0].ip`, `additional_ips[0].v4[0].ip` | `ip_config.v4.ip`, `additional_ips[0].v4.ip` |
+| | `period` takes any number | `1`, `12` or `24` |
+| | `license` takes any text | `PleskAdmin`, `PleskHost`, `PleskPro` or `cPanel` with a number of accounts |
+| | `ssh_keys` is a list | a set, so `ssh_keys[0]` is an error |
+| | `add_ons` and `cancel_date` can be written, without an effect | can only be read |
+| | `existing_instance_id` | gone; use an `import` block |
+| | `user_data` is shown | sensitive |
+| | `last_updated` | gone |
+| `contabo_instance_snapshot` | the name | `contabo_snapshot` |
+| | `instance_id` and `name` may be left out | required |
+| | any `name` and `description` | a name of up to 30 letters, digits, spaces and dashes; a description that is not empty |
+| `contabo_object_storage` | block `auto_scaling` | attribute, with `state` and `size_limit_tb` both required |
+| | `auto_scaling[0].error_message` | `auto_scaling_error_message` |
+| | any `region` | `EU`, `US-central` or `SIN` |
+| `contabo_object_storage_bucket` | the resource | none; see [Buckets](#buckets) |
+| `contabo_private_network` | `instance_ids` | one `contabo_private_network_assignment` for each server |
+| | `instances` | gone; the private addresses are in `private_ips` of the assignment |
+| | `name` may be left out | required, of letters, digits, colons, dashes and underscores |
+| | `updated_at` | gone |
+| `contabo_secret` | `value` is shown | sensitive |
+| `contabo_tag` | any `color` | `#` and six digits |
+| `contabo_tag_assignment` | `id` | gone; use `tag_id`, `resource_type` and `resource_id` |

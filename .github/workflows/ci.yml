@@ -35,7 +35,7 @@ jobs:
           tofu_version: ${{ matrix.tofu }}
           tofu_wrapper: false
       - run: go build ./...
-      - run: go test ./... -count=1
+      - run: go test ./... -count=1 -timeout 30m # the default, 10 minutes, is about what they take
       - name: The generated client matches the stored API description
         run: |
           make generate

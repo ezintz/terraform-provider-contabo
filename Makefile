@@ -12,7 +12,7 @@ build:
 # Runs every resource against the stand-in for Contabo, through the installed
 # tofu. Needs no account and orders nothing.
 test:
-	go test ./... -count=1
+	go test ./... -count=1 -timeout 30m
 
 # Creates every resource with a released version of the plugin, which tofu
 # downloads from the registry, and goes on with this code: nothing may be

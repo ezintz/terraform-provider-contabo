@@ -1,7 +1,8 @@
 terraform {
   required_providers {
     contabo = {
-      source = "ezintz/contabo"
+      source  = "ezintz/contabo"
+      version = "~> 0.2"
     }
   }
 }
