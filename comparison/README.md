@@ -31,6 +31,8 @@ mkdir -p /tmp/runs
 COMPARE_OUT=/tmp/runs go test ./internal/provider -run '^Test(Cmp|Guide)' -count=1 -timeout 30m
 ```
 
+The run ends in `FAIL`, and that is part of the result: the stand-in fails a scenario in which a provider sends something that Contabo's description does not allow, as the official one does. The outputs are written all the same. Ids made at random differ from those in `runs/`.
+
 The schemas are not here because of their size (about 1 MB) and are called "the schemas" below. To get one, write a configuration that names only the provider, run `tofu init`, and then:
 
 ```shell
