@@ -153,7 +153,7 @@ that sets every argument it has. `make test-upgrade` creates each of them with t
 released version of the provider and then plans with this code. The plan has to be
 empty and the state unchanged; anything else is what users would see after
 raising the version. An argument with a default is also left out of one entry, and
-an argument whose change makes a new object is changed in `planChanges`. After a release, set `UPGRADE_FROM` in the Makefile to it.
+an argument whose change makes a new object is changed in `planChanges`.
 
 ## A release
 
@@ -175,6 +175,21 @@ Nothing is made from the commit messages.
 
 The job `release-dry-run` builds the release of the newest notes in `release-notes/` on
 every pull request, without publishing it.
+
+`tofu init` finds a new version only about 45 minutes after its tag is pushed. The
+OpenTofu registry looks for new tags every 15 minutes, and the release workflow runs all
+of CI before it publishes, which takes about as long. So the registry usually sees the tag
+before the release has files, records an error and leaves the version alone for 30 minutes.
+A look after that finds the files and lists the version. Nothing has to be done but wait:
+tagging or releasing again does not make it faster, and a second error would double the
+pause to an hour. Asking too early can even make it slower: the registry's web server
+keeps the answer "not found" for a download for 20 minutes, also after the version is
+listed. (`filterNewReleases` in `src/internal/provider/build.go` of `opentofu/registry`;
+both seen with v0.2.0.)
+
+After the release, when the registry lists the new version, set `UPGRADE_FROM` in the
+Makefile to it. `make test-upgrade` downloads that version from the registry, so before
+then it fails.
 
 `comparison/` holds the comparison with Contabo's own provider at the versions it names.
 It is not brought up to date with each release.

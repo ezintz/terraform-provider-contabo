@@ -17,7 +17,7 @@ test:
 # Creates every resource with a released version of the plugin, which tofu
 # downloads from the registry, and goes on with this code: nothing may be
 # planned. The version is the one users upgrade from.
-UPGRADE_FROM = 0.1.0
+UPGRADE_FROM = 0.2.0
 
 test-upgrade:
 	go test ./internal/provider -run TestUpgradeFromARelease -count=1 -timeout 30m -upgrade-from $(UPGRADE_FROM)
