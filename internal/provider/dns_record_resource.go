@@ -41,10 +41,11 @@ func (r *dnsRecordResource) Metadata(_ context.Context, _ resource.MetadataReque
 func (r *dnsRecordResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attributes := map[string]schema.Attribute{
 		"zone_name": schema.StringAttribute{
-			Required:            true,
-			MarkdownDescription: "Name of the zone the record is in, for example `example.com`. Changing it deletes the record and makes a new one.",
-			Validators:          dnsZoneNameValidators(),
-			PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			Required: true,
+			MarkdownDescription: "Name of the zone the record is in, for example `example.com`. Changing it deletes the record and makes a new one. " +
+				"Taken from a `contabo_dns_zone` resource, as in `contabo_dns_zone.main.zone_name`, it makes OpenTofu destroy the record before the zone.",
+			Validators:    dnsZoneNameValidators(),
+			PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 		},
 		"tenant_id": schema.StringAttribute{
 			Computed:            true,

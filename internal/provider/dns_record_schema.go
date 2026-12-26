@@ -16,9 +16,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
-// dnsRecordTypes are the types Contabo's API can create and change.
-var dnsRecordTypes = []string{"A", "AAAA", "CAA", "CNAME", "MX", "SRV", "TXT"}
-
 // dnsRecordAttributes describes a record that is managed. inSet is true for a
 // record inside contabo_dns_records, where another name means another record
 // but must not replace the whole set.
@@ -55,7 +52,7 @@ func dnsRecordAttributes(inSet bool) map[string]schema.Attribute {
 		"type": schema.StringAttribute{
 			Required:            true,
 			MarkdownDescription: "Type of the record: `A`, `AAAA`, `CAA`, `CNAME`, `MX`, `SRV` or `TXT`.",
-			Validators:          []validator.String{stringvalidator.OneOf(dnsRecordTypes...)},
+			Validators:          []validator.String{stringvalidator.OneOf("A", "AAAA", "CAA", "CNAME", "MX", "SRV", "TXT")},
 		},
 		"data": schema.StringAttribute{
 			Required: true,

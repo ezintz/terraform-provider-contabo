@@ -43,10 +43,11 @@ func (r *dnsRecordsResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"either here or in `contabo_dns_record`, never in both.",
 		Attributes: map[string]schema.Attribute{
 			"zone_name": schema.StringAttribute{
-				Required:            true,
-				MarkdownDescription: "Name of the zone the records are in, for example `example.com`. Changing it deletes the records and makes new ones.",
-				Validators:          dnsZoneNameValidators(),
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Required: true,
+				MarkdownDescription: "Name of the zone the records are in, for example `example.com`. Changing it deletes the records and makes new ones. " +
+					"Taken from a `contabo_dns_zone` resource, as in `contabo_dns_zone.main.zone_name`, it makes OpenTofu destroy the records before the zone.",
+				Validators:    dnsZoneNameValidators(),
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"records": schema.MapNestedAttribute{
 				Required: true,

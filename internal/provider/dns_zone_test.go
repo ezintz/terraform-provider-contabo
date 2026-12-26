@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -169,24 +170,161 @@ resource "contabo_dns_records" "mail" {
 	})
 }
 
-// Contabo's API can neither create nor change records of some types, such as NS.
-// Whether they are in the way is for Contabo to say.
-func TestDNSZoneWithARecordOnlyContaboCanMake(t *testing.T) {
+// Contabo may list records of its own in a zone. Whether they are in the way is
+// for Contabo to say, but only if nobody else can have made them.
+func TestDNSZoneWithRecordsContaboMayHaveMade(t *testing.T) {
 	fake := fakeapi.New(t)
+	var delegation, host int64
+	stops := func(prepare func()) resource.TestStep {
+		return resource.TestStep{
+			PreConfig: prepare, Config: against(fake),
+			ExpectError: regexp.MustCompile(`(?s)still\s+has\s+1\s+record\.\s+Nothing\s+was\s+deleted`),
+		}
+	}
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testProviders,
 		Steps: []resource.TestStep{
 			{Config: dnsZoneConfig(fake, "example.com", "")},
+			stops(func() {
+				fake.AddDNSRecord("example.com", "example.com", "SOA", "ns1.contabo.net")
+				fake.AddDNSRecord("example.com", "example.com", "NS", "ns1.contabo.net")
+				delegation = fake.AddDNSRecord("example.com", "sub.example.com", "NS", "ns.example.net")
+			}),
+			stops(func() {
+				fake.RemoveDNSRecord("example.com", delegation)
+				host = fake.AddDNSRecord("example.com", "example.com", "TLSA", "3 1 1 00")
+			}),
 			{
-				PreConfig:   func() { fake.AddDNSRecord("example.com", "example.com", "NS", "ns1.contabo.net") },
+				PreConfig: func() {
+					if n := fake.Calls()["deleteDnsZone"]; n != 0 {
+						t.Errorf("deleteDnsZone called %d times for a zone with records of a user", n)
+					}
+					fake.RemoveDNSRecord("example.com", host)
+				},
 				Config:      against(fake),
-				ExpectError: regexp.MustCompile(`(?s)still\s+has\s+1\s+record\..*422\s+Unprocessable`),
+				ExpectError: regexp.MustCompile(`(?s)still\s+has\s+2\s+records\..*422\s+Unprocessable`),
 			},
 			{
 				Config: dnsZoneConfig(fake, "example.com", force),
 				Check:  called(fake, "deleteDnsZone", 1),
 			},
 			{Config: against(fake), Check: called(fake, "deleteDnsZone", 2)},
+		},
+	})
+}
+
+func TestDNSZoneWhoseRecordsAreNotFound(t *testing.T) {
+	fake := fakeapi.New(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: dnsZoneConfig(fake, "example.com", "")},
+			{
+				PreConfig:   func() { fake.Misanswer("retrieveDnsZoneRecordsList", http.StatusNotFound) },
+				Config:      against(fake),
+				ExpectError: regexp.MustCompile(`(?s)Could not list the records of the DNS zone.*404`),
+			},
+			{
+				PreConfig:        func() { fake.Accept() },
+				Config:           dnsZoneConfig(fake, "example.com", ""),
+				ConfigPlanChecks: planned(testZone, plancheck.ResourceActionNoop),
+			},
+			{
+				Config: against(fake),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(testZone, plancheck.ResourceActionDestroy),
+					afterPlanning(func() { fake.RemoveDNSZone("example.com") }),
+				}},
+				Check: called(fake, "deleteDnsZone", 0),
+			},
+		},
+	})
+}
+
+// The old zone keeps the setting it had when the new one took its place.
+func TestDNSZoneAlreadyReplacedIsDeletedOnceItIsEmpty(t *testing.T) {
+	fake := fakeapi.New(t)
+	const newFirst = "\n  lifecycle { create_before_destroy = true }"
+	var id int64
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: dnsZoneConfig(fake, "example.com", newFirst)},
+			{
+				PreConfig:   func() { id = fake.AddDNSRecord("example.com", "a.example.com", "A", "192.0.2.1") },
+				Config:      dnsZoneConfig(fake, "example.org", newFirst),
+				ExpectError: regexp.MustCompile(`(?s)create_before_destroy.*only\s+deleting\s+the\s+records\s+helps`),
+			},
+			{
+				Config:      dnsZoneConfig(fake, "example.org", force+newFirst),
+				ExpectError: regexp.MustCompile(`example\.com\s+still\s+has\s+1\s+record`),
+			},
+			{
+				PreConfig: func() { fake.RemoveDNSRecord("example.com", id) },
+				Config:    dnsZoneConfig(fake, "example.org", force+newFirst),
+				Check:     called(fake, "deleteDnsZone", 1),
+			},
+		},
+	})
+}
+
+func TestDNSZoneForceNamesRefusedRecordsWhateverTheZoneAnswers(t *testing.T) {
+	fake := fakeapi.New(t)
+	named := func(status string) *regexp.Regexp {
+		return regexp.MustCompile(`(?s)` + status + `.*a\.example\.com\s+A.*403\s+Forbidden.*Other\s+records\s+may\s+already\s+be\s+deleted`)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: dnsZoneConfig(fake, "example.com", force)},
+			{
+				PreConfig: func() {
+					fake.AddDNSRecord("example.com", "a.example.com", "A", "192.0.2.1")
+					fake.Refuse("deleteDnsZoneRecord")
+					fake.Misanswer("deleteDnsZone", http.StatusConflict)
+				},
+				Config:      against(fake),
+				ExpectError: named(`409\s+Conflict`),
+			},
+			{
+				// Nor can the records that are left be listed.
+				PreConfig: func() {
+					fake.Misanswer("deleteDnsZone", http.StatusUnprocessableEntity)
+					fake.RefuseAfter("deleteDnsZone", "retrieveDnsZoneRecordsList")
+				},
+				Config:      against(fake),
+				ExpectError: named(`422\s+Unprocessable`),
+			},
+			{
+				PreConfig: func() {
+					if !slices.Contains(fake.Refused(), "retrieveDnsZoneRecordsList") {
+						t.Error("the records were not listed a second time")
+					}
+					fake.Accept()
+				},
+				Config: against(fake),
+			},
+		},
+	})
+}
+
+func TestDNSZoneForceWhenARefusedRecordIsNotInTheWay(t *testing.T) {
+	fake := fakeapi.New(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviders,
+		Steps: []resource.TestStep{
+			{Config: dnsZoneConfig(fake, "example.com", force)},
+			{
+				PreConfig: func() {
+					fake.AddDNSRecord("example.com", "example.com", "NS", "ns1.contabo.net")
+					fake.AddDNSRecord("example.com", "a.example.com", "A", "192.0.2.1")
+					fake.Refuse("deleteDnsZoneRecord")
+					// The stand-in itself does not delete a zone with records.
+					fake.Misanswer("deleteDnsZone", http.StatusNoContent)
+				},
+				Config: against(fake),
+				Check:  resource.ComposeAggregateTestCheckFunc(called(fake, "deleteDnsZoneRecord", 2), called(fake, "deleteDnsZone", 1)),
+			},
 		},
 	})
 }
@@ -206,13 +344,6 @@ func TestDNSZoneForceWhenRecordsAreAlreadyGone(t *testing.T) {
 				},
 				Config: against(fake),
 				Check:  resource.ComposeAggregateTestCheckFunc(called(fake, "deleteDnsZoneRecord", 2), called(fake, "deleteDnsZone", 1)),
-			},
-			{Config: dnsZoneConfig(fake, "example.com", "")},
-			{
-				// The zone goes between the plan and its deletion.
-				PreConfig: func() { fake.Misreport("retrieveDnsZoneRecordsList", http.StatusNotFound) },
-				Config:    against(fake),
-				Check:     called(fake, "deleteDnsZone", 1),
 			},
 		},
 	})

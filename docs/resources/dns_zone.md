@@ -5,6 +5,7 @@ subcategory: ""
 description: |-
   A DNS zone on Contabo's name servers. It answers on the internet only once the domain's registration names those servers.
   A zone that still has records is not destroyed unless force_destroy is true; the error says how many records are left. Records managed by contabo_dns_record or contabo_dns_records are destroyed before the zone if they take their zone_name from this resource, as in contabo_dns_zone.main.zone_name, and then need no force_destroy.
+  Records that Contabo may have made itself, SOA and the NS records for the zone's own name, do not count unless Contabo refuses to delete the zone because of them. Whether it does is not known.
   Contabo cannot change a zone, so another name means a new zone. That destroys the old one, under the same rules.
 ---
 
@@ -13,6 +14,8 @@ description: |-
 A DNS zone on Contabo's name servers. It answers on the internet only once the domain's registration names those servers.
 
 **A zone that still has records is not destroyed** unless `force_destroy` is `true`; the error says how many records are left. Records managed by `contabo_dns_record` or `contabo_dns_records` are destroyed before the zone if they take their `zone_name` from this resource, as in `contabo_dns_zone.main.zone_name`, and then need no `force_destroy`.
+
+Records that Contabo may have made itself, `SOA` and the `NS` records for the zone's own name, do not count unless Contabo refuses to delete the zone because of them. Whether it does is not known.
 
 Contabo cannot change a zone, so another name means a new zone. That destroys the old one, under the same rules.
 
@@ -40,7 +43,7 @@ resource "contabo_dns_zone" "test" {
 
 ### Optional
 
-- `force_destroy` (Boolean) Whether destroying the zone first **deletes every record in it**, including records made in the customer panel. `false` when left out. Run `tofu apply` after setting it and before destroying, renaming or removing the zone: OpenTofu reads it from its state then, not from the configuration, so a value that has not been applied has no effect. If Contabo refuses to delete a record and then the zone, the error names that record; the other records are gone by then.
+- `force_destroy` (Boolean) Whether destroying the zone first **deletes every record in it**, including records made in the customer panel. `false` when left out. Run `tofu apply` after turning it on or off and before destroying, renaming or removing the zone: OpenTofu reads it from its state then, not from the configuration. Turned on without that apply, it does not help yet; turned off without it, the records **are still deleted**. If Contabo refuses to delete a record and then the zone, the error names that record; other records may already be deleted by then.
 
 ### Read-Only
 
