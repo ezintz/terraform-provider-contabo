@@ -33,6 +33,14 @@ func (a actionFor) CheckPlan(ctx context.Context, req plancheck.CheckPlanRequest
 	}
 }
 
+// stateValues returns the attributes of a resource without their number, which
+// also counts an argument the release did not have yet and that is not set.
+func stateValues(s *terraform.State, address string) map[string]string {
+	values := maps.Clone(s.RootModule().Resources[address].Primary.Attributes)
+	delete(values, "%")
+	return values
+}
+
 // TestUpgradeFromARelease creates every resource with a released provider and
 // then goes on with this build, as a user does who raises the version. The
 // state has to be read as it was written, nothing may be planned, and Contabo
@@ -52,6 +60,9 @@ func TestUpgradeFromARelease(t *testing.T) {
 
 	for _, key := range slices.Sorted(maps.Keys(resourceConfigs)) {
 		t.Run(key, func(t *testing.T) {
+			if lastReleaseWithout[key] == *upgradeFrom {
+				t.Skipf("version %s does not have the argument yet", *upgradeFrom)
+			}
 			fake := fakeapi.New(t)
 			config := asResource(key, resourceConfigs[key](fake))
 			address := strings.Fields(strings.ReplaceAll(config, `"`, ""))[1] + ".it"
@@ -62,7 +73,7 @@ func TestUpgradeFromARelease(t *testing.T) {
 					ExternalProviders: released,
 					Config:            against(fake) + config,
 					Check: func(s *terraform.State) error {
-						written, changes = maps.Clone(s.RootModule().Resources[address].Primary.Attributes), fake.Changes()
+						written, changes = stateValues(s, address), fake.Changes()
 						if changes == 0 {
 							return fmt.Errorf("%s was created without a call that changes anything", address)
 						}
@@ -78,7 +89,7 @@ func TestUpgradeFromARelease(t *testing.T) {
 					Config:                   against(fake) + config,
 					ConfigPlanChecks:         resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
 					Check: func(s *terraform.State) error {
-						if now := s.RootModule().Resources[address].Primary.Attributes; !maps.Equal(now, written) {
+						if now := stateValues(s, address); !maps.Equal(now, written) {
 							return fmt.Errorf("the state changed with the upgrade.\n%s wrote: %v\nthis build has: %v", *upgradeFrom, written, now)
 						}
 						if now := fake.Changes(); now != changes {

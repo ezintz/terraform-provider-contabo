@@ -199,10 +199,18 @@ func (s *Server) dnsZoneRoutes() {
 		writeJSON(w, http.StatusOK, wrapped(r, answer(name)))
 	})
 
+	// The description has no word on zones that still hold records. Contabo was
+	// seen to refuse them with 422; the text of the message is made up here.
+	// Whether records Contabo made itself count as well is not known.
 	s.mux.HandleFunc("DELETE /v1/dns/zones/{zoneName}", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("zoneName")
-		if _, exists := s.dns.zones[name]; !exists {
+		records, exists := s.dns.zones[name]
+		if !exists {
 			notFound(w, "Zone", name)
+			return
+		}
+		if len(records) > 0 {
+			writeError(w, http.StatusUnprocessableEntity, "Zone "+name+" still has records")
 			return
 		}
 		delete(s.dns.zones, name)

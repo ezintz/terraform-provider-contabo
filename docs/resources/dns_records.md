@@ -33,7 +33,7 @@ resource "contabo_dns_records" "mail" {
 ### Required
 
 - `records` (Attributes Map) The records, each under a key of your choice. The key only tells OpenTofu which record is which and is not sent to Contabo; another key means another record. (see [below for nested schema](#nestedatt--records))
-- `zone_name` (String) Name of the zone the records are in, for example `example.com`. Changing it deletes the records and makes new ones.
+- `zone_name` (String) Name of the zone the records are in, for example `example.com`. Changing it deletes the records and makes new ones. Taken from a `contabo_dns_zone` resource, as in `contabo_dns_zone.main.zone_name`, it makes OpenTofu destroy the records before the zone.
 
 <a id="nestedatt--records"></a>
 ### Nested Schema for `records`

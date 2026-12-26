@@ -45,6 +45,9 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 		MarkdownDescription: "A person who may log in to the Contabo account. What the user may do comes from " +
 			"the roles given, see `contabo_role`.\n\n" +
 			"No password can be set here; the user chooses one through an e-mail from Contabo. " +
+			"Once, after a user was created, no invitation e-mail arrived until it was requested again; whether Contabo or " +
+			"this provider was the cause is not known. If none arrives, `contabo_user_email_verification` sends the e-mail " +
+			"that confirms the address again, and `contabo_user_password_reset` sends one for setting a password.\n\n" +
 			"Destroying the resource deletes the user. To lock a user out for a while, set `enabled` to `false`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

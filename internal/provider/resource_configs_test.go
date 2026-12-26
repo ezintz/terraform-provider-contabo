@@ -104,6 +104,11 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
 		return `
   zone_name = "example.com"`
 	},
+	"contabo_dns_zone/force_destroy": func(*fakeapi.Server) string {
+		return `
+  zone_name     = "example.com"
+  force_destroy = true`
+	},
 	"contabo_domain": func(fake *fakeapi.Server) string {
 		return fmt.Sprintf(`
   domain        = "example.com"
@@ -469,6 +474,13 @@ var resourceConfigs = map[string]func(fake *fakeapi.Server) string{
 	},
 }
 
+// lastReleaseWithout names, for each entry of resourceConfigs with an argument that
+// is newer than a release, the last release that does not know it. That release
+// cannot create the entry, so the test of the upgrade from it leaves it out.
+var lastReleaseWithout = map[string]string{
+	"contabo_dns_zone/force_destroy": "0.2.0",
+}
+
 // A planChange is one argument changed in a configuration of resourceConfigs, and
 // what has to be planned for it.
 type planChange struct {
@@ -502,8 +514,11 @@ var planChanges = map[string][]planChange{
 		{"name", `"_imaps._tcp"`, `"_imap._tcp"`, replaced},
 	},
 	"contabo_dns_records": {{"zone_name", `"example.com"`, `"example.net"`, replaced}},
-	"contabo_dns_zone":    {{"zone_name", `"example.com"`, `"example.net"`, replaced}},
-	"contabo_domain":      {{"domain", `= "example.com"`, `= "example.net"`, replaced}},
+	"contabo_dns_zone": {
+		{"zone_name", `"example.com"`, `"example.net"`, replaced},
+		{"force_destroy", `"example.com"`, "\"example.com\"\n  force_destroy = true", inPlace},
+	},
+	"contabo_domain": {{"domain", `= "example.com"`, `= "example.net"`, replaced}},
 	"contabo_domain_auth_code": {
 		{"domain", `"example.com"`, `"example.net"`, replaced},
 		{"triggers", `"1"`, `"2"`, replaced},

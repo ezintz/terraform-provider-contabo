@@ -16,9 +16,9 @@ networks, object storage, DNS, domains, users and roles.
 > storage, reverse DNS names, a role and a user were imported with no change
 > planned; tags, secrets, an unassigned firewall, roles and a `TXT` record were
 > created, changed and deleted. This was done with v0.1.0. Not yet run against the
-> real API: writing other types of DNS records, `contabo_dns_records`, reverse DNS
-> names, users, domains, troubleshooting runs, and everything that orders or
-> cancels, add-ons included.
+> real API: writing other types of DNS records, `contabo_dns_records`, destroying a
+> DNS zone with `force_destroy`, reverse DNS names, users, domains, troubleshooting
+> runs, and everything that orders or cancels, add-ons included.
 
 This provider is built for OpenTofu 1.11 and later only. Every change is tested
 with 1.11, 1.12 and 1.13. Terraform is neither tested nor supported. The word

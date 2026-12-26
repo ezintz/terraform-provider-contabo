@@ -37,7 +37,7 @@ resource "contabo_dns_record" "mx" {
 
 - `data` (String) Value of the record: the address for `A` and `AAAA`, the host name for `CNAME`, `MX` and `SRV`, the text for `TXT`, the certificate authority for `CAA`. Priority, weight, port, flag and tag have attributes of their own.
 - `type` (String) Type of the record: `A`, `AAAA`, `CAA`, `CNAME`, `MX`, `SRV` or `TXT`.
-- `zone_name` (String) Name of the zone the record is in, for example `example.com`. Changing it deletes the record and makes a new one.
+- `zone_name` (String) Name of the zone the record is in, for example `example.com`. Changing it deletes the record and makes a new one. Taken from a `contabo_dns_zone` resource, as in `contabo_dns_zone.main.zone_name`, it makes OpenTofu destroy the record before the zone.
 
 ### Optional
 
