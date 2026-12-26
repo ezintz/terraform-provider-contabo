@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -32,6 +33,17 @@ func TestMain(m *testing.M) {
 	for _, name := range []string{"CONTABO_CLIENT_ID", "CONTABO_CLIENT_SECRET", "CONTABO_API_USER", "CONTABO_API_PASSWORD", "CONTABO_API_URL", "CONTABO_TOKEN_URL", installAgainEnv} {
 		os.Unsetenv(name)
 	}
+	// The migration tests run go build. With HOME replaced below, Go would
+	// download every module into the temporary home, and it writes them
+	// read-only, so removing that home would fail and leave them on disk.
+	for _, name := range []string{"GOMODCACHE", "GOCACHE"} {
+		out, err := exec.Command("go", "env", name).Output()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "go env %s: %v\n", name, err)
+			os.Exit(1)
+		}
+		os.Setenv(name, strings.TrimSpace(string(out)))
+	}
 	home, err := os.MkdirTemp("", "contabo-provider-test-home")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -40,7 +52,12 @@ func TestMain(m *testing.M) {
 	os.Setenv("HOME", home)
 
 	code := m.Run()
-	os.RemoveAll(home)
+	if err := os.RemoveAll(home); err != nil {
+		fmt.Fprintln(os.Stderr, "removing the temporary home:", err)
+		if code == 0 {
+			code = 1
+		}
+	}
 	os.Exit(code)
 }
 
