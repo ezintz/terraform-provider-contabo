@@ -4,14 +4,17 @@ page_title: "contabo_user Resource - Contabo"
 subcategory: ""
 description: |-
   A person who may log in to the Contabo account. What the user may do comes from the roles given, see contabo_role.
-  No password can be set here; the user chooses one through an e-mail from Contabo. Destroying the resource deletes the user. To lock a user out for a while, set enabled to false.
+  No password can be set here; the user chooses one through an e-mail from Contabo. Once, after a user was created, no invitation e-mail arrived until it was requested again; whether Contabo or this provider was the cause is not known. If none arrives, contabo_user_email_verification sends the e-mail that confirms the address again, and contabo_user_password_reset sends one for setting a password.
+  Destroying the resource deletes the user. To lock a user out for a while, set enabled to false.
 ---
 
 # contabo_user (Resource)
 
 A person who may log in to the Contabo account. What the user may do comes from the roles given, see `contabo_role`.
 
-No password can be set here; the user chooses one through an e-mail from Contabo. Destroying the resource deletes the user. To lock a user out for a while, set `enabled` to `false`.
+No password can be set here; the user chooses one through an e-mail from Contabo. Once, after a user was created, no invitation e-mail arrived until it was requested again; whether Contabo or this provider was the cause is not known. If none arrives, `contabo_user_email_verification` sends the e-mail that confirms the address again, and `contabo_user_password_reset` sends one for setting a password.
+
+Destroying the resource deletes the user. To lock a user out for a while, set `enabled` to `false`.
 
 ## Example Usage
 
