@@ -4,20 +4,30 @@ page_title: "contabo_dns_zone Resource - Contabo"
 subcategory: ""
 description: |-
   A DNS zone on Contabo's name servers. It answers on the internet only once the domain's registration names those servers.
-  Destroying the zone destroys every record in it, including records made in the customer panel. Contabo cannot change a zone, so another name means a new zone.
+  A zone that still has records is not destroyed unless force_destroy is true; the error says how many records are left. Records managed by contabo_dns_record or contabo_dns_records are destroyed before the zone if they take their zone_name from this resource, as in contabo_dns_zone.main.zone_name, and then need no force_destroy.
+  Contabo cannot change a zone, so another name means a new zone. That destroys the old one, under the same rules.
 ---
 
 # contabo_dns_zone (Resource)
 
 A DNS zone on Contabo's name servers. It answers on the internet only once the domain's registration names those servers.
 
-**Destroying the zone destroys every record in it**, including records made in the customer panel. Contabo cannot change a zone, so another name means a new zone.
+**A zone that still has records is not destroyed** unless `force_destroy` is `true`; the error says how many records are left. Records managed by `contabo_dns_record` or `contabo_dns_records` are destroyed before the zone if they take their `zone_name` from this resource, as in `contabo_dns_zone.main.zone_name`, and then need no `force_destroy`.
+
+Contabo cannot change a zone, so another name means a new zone. That destroys the old one, under the same rules.
 
 ## Example Usage
 
 ```terraform
 resource "contabo_dns_zone" "main" {
   zone_name = "example.com"
+}
+
+# A zone for trying things out. Destroying it deletes all its records, also those
+# that are not in this configuration.
+resource "contabo_dns_zone" "test" {
+  zone_name     = "example.org"
+  force_destroy = true
 }
 ```
 
@@ -26,7 +36,11 @@ resource "contabo_dns_zone" "main" {
 
 ### Required
 
-- `zone_name` (String) Domain name of the zone, in lower case and without a dot at the end, for example `example.com`. Changing it destroys the zone with all its records and makes a new one.
+- `zone_name` (String) Domain name of the zone, in lower case and without a dot at the end, for example `example.com`. Changing it destroys the zone and makes a new one, which fails while the old zone has records and `force_destroy` is not in effect.
+
+### Optional
+
+- `force_destroy` (Boolean) Whether destroying the zone first **deletes every record in it**, including records made in the customer panel. `false` when left out. Run `tofu apply` after setting it and before destroying, renaming or removing the zone: OpenTofu reads it from its state then, not from the configuration, so a value that has not been applied has no effect. If Contabo refuses to delete a record and then the zone, the error names that record; the other records are gone by then.
 
 ### Read-Only
 

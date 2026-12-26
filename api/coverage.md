@@ -37,7 +37,7 @@ resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ep
 - `GET /v1/dns/zones/{zoneName}/records` (retrieveDnsZoneRecordsList): `dns_record`
 - `POST /v1/dns/zones/{zoneName}/records` (createDnsZoneRecord): `dns_record`
 - `DELETE /v1/dns/zones/{zoneName}/records/bulk` (bulkDeleteDnsZoneRecords): `dns_records_resource`
-- `DELETE /v1/dns/zones/{zoneName}/records/{recordId}` (deleteDnsZoneRecord): `dns_record_resource`
+- `DELETE /v1/dns/zones/{zoneName}/records/{recordId}` (deleteDnsZoneRecord): `dns_record_resource`, `dns_zone_resource`
 - `PATCH /v1/dns/zones/{zoneName}/records/{recordId}` (updateDnsZoneRecord): `dns_record`
 
 ## DNS Audits
