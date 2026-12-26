@@ -14,9 +14,9 @@ build:
 test:
 	go test ./... -count=1 -timeout 30m
 
-# Creates every resource with a released version of the plugin, which tofu
-# downloads from the registry, and goes on with this code: nothing may be
-# planned. The version is the one users upgrade from.
+# Creates every resource with a released version of the plugin, built from its
+# git tag, and goes on with this code: nothing may be planned. The version is
+# the one users upgrade from.
 UPGRADE_FROM = 0.2.0
 
 test-upgrade:

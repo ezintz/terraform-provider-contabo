@@ -964,17 +964,10 @@ type workspace struct {
 	env  []string
 }
 
-// newWorkspace lets tofu find this build under the address of the released
-// provider, so that `tofu init` installs it as it would a release.
-func newWorkspace(t *testing.T, fake *fakeapi.Server) workspace {
+// settingsForMirror returns a configuration file for tofu that takes this provider
+// from a directory and every other one from its registry.
+func settingsForMirror(t *testing.T, mirror string) string {
 	t.Helper()
-	const version = "0.999.0" // above every release the examples allow
-	mirror := t.TempDir()
-	binary := filepath.Join(mirror, "registry.opentofu.org/ezintz/contabo", version, runtime.GOOS+"_"+runtime.GOARCH, "terraform-provider-contabo_v"+version)
-	if out, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	w := workspace{t: t, dir: t.TempDir(), home: t.TempDir()}
 	settings := filepath.Join(t.TempDir(), "tofurc")
 	if err := os.WriteFile(settings, fmt.Appendf(nil, `
 provider_installation {
@@ -988,6 +981,20 @@ provider_installation {
 }`, mirror), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	return settings
+}
+
+// newWorkspace lets tofu find this build under the address of the released
+// provider, so that `tofu init` installs it as it would a release.
+func newWorkspace(t *testing.T, fake *fakeapi.Server) workspace {
+	t.Helper()
+	const version = "0.999.0" // above every release the examples allow
+	mirror := t.TempDir()
+	binary := filepath.Join(mirror, "registry.opentofu.org/ezintz/contabo", version, runtime.GOOS+"_"+runtime.GOARCH, "terraform-provider-contabo_v"+version)
+	if out, err := exec.Command("go", "build", "-o", binary, "../..").CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	w := workspace{t: t, dir: t.TempDir(), home: t.TempDir()}
 	w.write("variables.tf", `
 variable "contabo_client_id" {}
 variable "contabo_client_secret" {}
@@ -1000,7 +1007,7 @@ variable "root_password" {}
 		// Contabo's provider keeps its login in the home directory and would
 		// use one it finds there.
 		"HOME="+w.home,
-		"TF_CLI_CONFIG_FILE="+settings,
+		"TF_CLI_CONFIG_FILE="+settingsForMirror(t, mirror),
 		"CNTB_API="+fake.URL, "CNTB_OAUTH2_TOKEN_URL="+fake.TokenURL,
 		"CONTABO_API_URL="+fake.URL, "CONTABO_TOKEN_URL="+fake.TokenURL,
 		"TF_VAR_contabo_client_id="+fakeapi.ClientID, "TF_VAR_contabo_client_secret="+fakeapi.ClientSecret,

@@ -165,7 +165,7 @@ no more when they run twice. Two others need care:
 Needs Go, OpenTofu and jq, nothing else: no Contabo account, and nothing is ordered.
 
     make test          # every resource against a stand-in for Contabo, through the installed tofu
-    make test-upgrade  # state and configurations of the released version keep working; downloads it
+    make test-upgrade  # state and configurations of the released version keep working; needs its git tag
     make lint
     make vuln          # look for known vulnerabilities in the code that is called
     make generate      # rewrite the client from api/contabo-v1.yaml

@@ -222,9 +222,8 @@ keeps the answer "not found" for a download for 20 minutes, also after the versi
 listed. (`filterNewReleases` in `src/internal/provider/build.go` of `opentofu/registry`;
 both seen with v0.2.0.)
 
-After the release, when the registry lists the new version, set `UPGRADE_FROM` in the
-Makefile to it. `make test-upgrade` downloads that version from the registry, so before
-then it fails.
+After the release, set `UPGRADE_FROM` in the Makefile to the new version.
+`make test-upgrade` builds that version from its git tag.
 
 `comparison/` holds the comparison with Contabo's own provider at the versions it names.
 It is not brought up to date with each release.
@@ -232,7 +231,7 @@ It is not brought up to date with each release.
 ## Before a commit
 
     make test
-    make test-upgrade  # after a change to a resource; downloads the released version
+    make test-upgrade  # after a change to a resource; needs the git tag of the released version
     make lint
     make vuln        # after a change to go.mod
     make coverage    # rewrites api/coverage.md and the list of unused operations

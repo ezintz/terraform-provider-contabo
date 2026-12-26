@@ -5,6 +5,9 @@ import (
 	"flag"
 	"fmt"
 	"maps"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +20,7 @@ import (
 )
 
 var upgradeFrom = flag.String("upgrade-from", "", "released version, such as 0.2.0, whose state and configurations have to keep working; "+
-	"it is downloaded from the OpenTofu registry")
+	"it is built from its git tag")
 
 // actionFor names the changed argument in the error of a plan check, which else
 // says only which resource it is about.
@@ -41,6 +44,28 @@ func stateValues(s *terraform.State, address string) map[string]string {
 	return values
 }
 
+// buildRelease builds a released version from its git tag and returns the
+// directory tofu can install it from. Not downloaded, so that the test does not
+// depend on what the registry lists or still has.
+func buildRelease(t *testing.T, version string) string {
+	t.Helper()
+	source, mirror := t.TempDir(), t.TempDir()
+	archive := filepath.Join(t.TempDir(), "source.tar")
+	binary := filepath.Join(mirror, "registry.opentofu.org/ezintz/contabo", version, runtime.GOOS+"_"+runtime.GOARCH, "terraform-provider-contabo_v"+version)
+	build := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", binary, ".")
+	build.Dir = source
+	for _, step := range []*exec.Cmd{
+		exec.Command("git", "-C", "../..", "archive", "--output", archive, "v"+version),
+		exec.Command("tar", "-xf", archive, "-C", source),
+		build,
+	} {
+		if out, err := step.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %v\n%s", step.Args, err, out)
+		}
+	}
+	return mirror
+}
+
 // TestUpgradeFromARelease creates every resource with a released provider and
 // then goes on with this build, as a user does who raises the version. The
 // state has to be read as it was written, nothing may be planned, and Contabo
@@ -48,12 +73,9 @@ func stateValues(s *terraform.State, address string) map[string]string {
 // to be planned as it was before.
 func TestUpgradeFromARelease(t *testing.T) {
 	if *upgradeFrom == "" {
-		t.Skip("needs the registry; run `make test-upgrade`")
+		t.Skip("needs the git tag of a release; run `make test-upgrade`")
 	}
-	// Without the cache every one of these tests downloads the release again.
-	// The second variable lets tofu use it in a directory that has no lock file.
-	t.Setenv("TF_PLUGIN_CACHE_DIR", t.TempDir())
-	t.Setenv("TF_PLUGIN_CACHE_MAY_BREAK_DEPENDENCY_LOCK_FILE", "1")
+	t.Setenv("TF_CLI_CONFIG_FILE", settingsForMirror(t, buildRelease(t, *upgradeFrom)))
 	released := map[string]resource.ExternalProvider{
 		"contabo": {Source: "registry.opentofu.org/ezintz/contabo", VersionConstraint: *upgradeFrom},
 	}
