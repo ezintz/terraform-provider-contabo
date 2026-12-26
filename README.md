@@ -39,7 +39,7 @@ terraform {
   required_providers {
     contabo = {
       source  = "ezintz/contabo"
-      version = "~> 0.2"
+      version = "~> 0.3"
     }
   }
 }

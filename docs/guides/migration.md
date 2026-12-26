@@ -8,7 +8,7 @@ description: |-
 # Moving from Contabo's own provider
 
 This guide leads from version 0.1.44 of Contabo's own provider, `contabo/contabo`,
-to version 0.2.0 of this one, `ezintz/contabo`. You need OpenTofu 1.11 or later.
+to version 0.3.0 of this one, `ezintz/contabo`. You need OpenTofu 1.11 or later.
 Terraform is not supported: nothing here is tested with it, and this provider is not in
 its registry. If you use Terraform, change to OpenTofu before you begin.
 
@@ -311,7 +311,7 @@ terraform {
   required_providers {
     contabo = {
       source  = "ezintz/contabo"
-      version = "~> 0.2"
+      version = "~> 0.3"
     }
   }
 }
@@ -766,7 +766,7 @@ terraform {
   required_providers {
     contabo = {
       source  = "ezintz/contabo"
-      version = "~> 0.2"
+      version = "~> 0.3"
     }
     contabo-official = {
       source = "contabo/contabo"
