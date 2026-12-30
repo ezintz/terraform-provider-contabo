@@ -35,6 +35,15 @@ for rule in update deletion; do
   grep -qx "$rule" <<<"$rules" || fail "No active rule of $REPO forbids everyone the $rule of v* tags."
 done
 
+# The environment "release" holds the GPG key; a workflow on any branch could otherwise read it.
+custom_policy=$(gh api "repos/$REPO/environments/release" --jq '.deployment_branch_policy.custom_branch_policies == true')
+policies=$(gh api "repos/$REPO/environments/release/deployment-branch-policies?per_page=100" \
+  --jq '.branch_policies | length == 1 and .[0].type == "tag" and .[0].name == "v*"')
+[ "$custom_policy" = true ] && [ "$policies" = true ] ||
+  fail "The environment \"release\" of $REPO is not limited to v* tags."
+gpg_secret=$(gh api "repos/$REPO/actions/secrets?per_page=100" --jq '[.secrets[].name | select(startswith("GPG_"))] | .[0] // empty')
+[ -z "$gpg_secret" ] || fail "$gpg_secret is a secret of the repository, where a workflow on any branch can read it."
+
 RELEASE_SIGNING_KEY=$(gh variable get RELEASE_SIGNING_KEY --repo "$REPO")
 export RELEASE_SIGNING_KEY
 login=$(gh api user --jq .login)

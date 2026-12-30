@@ -170,6 +170,12 @@ ruleset() { # ruleset WHO_MAY_BYPASS RULES...
 }
 jq -n --arg key "$RELEASE_SIGNING_KEY" '[{key: $key}]' | answer 'users/example/ssh_signing_keys?per_page=100'
 answer user <<<'{"id": 1, "login": "example", "name": "Example"}'
+env_release='repos/example/app/environments/release'
+env_policies='repos/example/app/environments/release/deployment-branch-policies?per_page=100'
+repo_secrets='repos/example/app/actions/secrets?per_page=100'
+answer "$env_release" <<<'{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}'
+answer "$env_policies" <<<'{"branch_policies": [{"name": "v*", "type": "tag"}]}'
+answer "$repo_secrets" <<<'{"secrets": []}'
 
 settings true "$admins" '[]' update deletion
 answer "$closed" <<<'[]'
@@ -193,6 +199,24 @@ refuses 'signing while the exceptions are unknown' 'forbids everyone the update'
 settings true '[]' '[]' update deletion
 refuses 'signing while nobody may create tags' 'only administrators create' yes_to "${sign[@]}"
 settings true "$admins" '[]' update deletion
+answer "$env_release" <<<'{"deployment_branch_policy": null}'
+refuses 'signing with no environment policy' 'not limited to v* tags' yes_to "${sign[@]}"
+answer "$env_release" <<<'{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}'
+answer "$env_release" <<<'{"deployment_branch_policy": {"protected_branches": true, "custom_branch_policies": false}}'
+refuses 'signing with protected branches instead of custom policies' 'not limited to v* tags' yes_to "${sign[@]}"
+answer "$env_release" <<<'{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}'
+answer "$env_policies" <<<'{"branch_policies": [{"name": "v*", "type": "tag"}, {"name": "main", "type": "branch"}]}'
+refuses 'signing with a second environment policy' 'not limited to v* tags' yes_to "${sign[@]}"
+answer "$env_policies" <<<'{"branch_policies": [{"name": "v*", "type": "tag"}]}'
+answer "$env_policies" <<<'{"branch_policies": [{"name": "v*", "type": "branch"}]}'
+refuses 'signing with a branch policy named v*' 'not limited to v* tags' yes_to "${sign[@]}"
+answer "$env_policies" <<<'{"branch_policies": [{"name": "v*", "type": "tag"}]}'
+answer "$repo_secrets" <<<'{"secrets": [{"name": "GPG_PRIVATE_KEY"}]}'
+refuses 'signing with a GPG_ secret of the repository' 'is a secret of the repository, where a workflow on any branch can read it' yes_to "${sign[@]}"
+answer "$repo_secrets" <<<'{"secrets": []}'
+rm -f "$ANSWERS/repos_example_app_actions_secrets_per_page_100"
+refuses 'signing when gh fails on secrets' 'Could not open' yes_to "${sign[@]}"
+answer "$repo_secrets" <<<'{"secrets": []}'
 answer 'users/example/ssh_signing_keys?per_page=100' <<<'[]'
 refuses 'signing with a key GitHub does not know' 'not a signing key of example' yes_to "${sign[@]}"
 jq -n --arg key "$RELEASE_SIGNING_KEY" '[{key: $key}]' | answer 'users/example/ssh_signing_keys?per_page=100'
