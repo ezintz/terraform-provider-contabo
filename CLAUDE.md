@@ -22,6 +22,8 @@ Needs Go, `tofu` on the PATH (the provider tests exit without it), jq, golangci-
     make coverage      # api/coverage.md, after a client call was added, removed or moved to another file
     make docs          # docs/, after a schema, a description or examples/ changed
     make install       # a local build for tofu to use; README.md has the dev_overrides block for ~/.tofurc
+    make test-release  # release script checks, after a change to scripts/ or the release workflow
+    make test-publish  # publish script checks, after a change to scripts/ or the release workflow
 
 CI fails when `api.gen.go` or `docs/` differ from what `make generate` and `make docs` write. Never edit
 `*.gen.go`, `docs/`, `api/coverage.md` or `internal/provider/testdata/uncovered.txt` by hand. A new object
@@ -86,5 +88,8 @@ the real account, where creating a server, object storage, private network or do
 
 README.md says which objects have been tried on the real API. Update that when it changes.
 
-Pushing a tag that starts with `v` publishes a signed release, which the OpenTofu registry picks up. Its text,
-`release-notes/<tag>.md`, has to be on `main` before.
+A release starts from the signed tag made by `scripts/sign-release` after the release
+pull request was merged; only the maintainer runs it. `release-notes/<tag>.md` has to be
+on `main` before that merge. The job that builds cannot sign, and the job that holds the
+GPG key runs no code of this project — keep it so. `.github/workflows/build.yml` must keep
+its name because attestations contain its path.

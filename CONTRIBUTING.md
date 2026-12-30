@@ -192,10 +192,42 @@ when an updated dependency closes a vulnerability in the plugin: that counts as 
 
 ## A release
 
-The text of a release is `release-notes/<tag>.md`, for example
-`release-notes/v0.2.0.md`. It is merged to `main` before the tag is pushed: the release
-workflow takes it from the tagged commit and stops at once when it is missing or empty.
-Nothing is made from the commit messages.
+Release Please reads the commits on `main`, so pull request titles and commit messages
+decide the version. Only the maintainer releases:
+
+1. Release Please keeps a pull request open with the next version and `CHANGELOG.md`.
+2. Write `release-notes/<tag>.md` for that version and merge it to `main` in its own pull
+   request. Never put it into the release pull request, which may change only the
+   changelog and the version. A version merged without notes is lost, because its tag has
+   to be on that commit.
+3. Select "Approve workflows to run" on the release pull request, because GitHub does not
+   start checks for its own bot, and merge it only when they are green. Nothing blocks the
+   merge otherwise.
+4. Run `scripts/sign-release` from an up-to-date `main`. It checks the settings of the
+   repository, shows the version and commit, signs the tag with the SSH release key and
+   pushes it. CI refuses a tag made in any other way.
+5. The workflow "Release" runs all of CI, builds a draft, attests the files, signs the
+   checksum file with the GPG key, verifies everything and publishes it last. If it fails,
+   repeat the failed jobs; a published version is never built again.
+
+`scripts/sign-release` refuses until the repository is set up for this: immutable
+releases are on, a rule lets only administrators create `v*` tags, another one forbids
+everybody to change or delete them, and the variable `RELEASE_SIGNING_KEY` holds the
+public key, which is also a signing key of the maintainer on GitHub. GitHub Actions must
+also be allowed to create pull requests.
+
+The environment `release`, which only `v*` tags can use, holds `GPG_PRIVATE_KEY` and
+`GPG_PASSPHRASE`. Neither may exist as a secret of the repository too, because a workflow
+on any branch could read it there. `scripts/release-key.asc` is the public GPG key the
+OpenTofu registry has. When the key changes, change both.
+
+**Giving up a version.** A pushed tag cannot be moved or deleted. Cancel its run if one
+is still active and wait until it has stopped. Then replace the label
+`autorelease: pending` of its merged pull request with `autorelease: tagged`, delete the
+draft release if there is one, and merge the fix. Release Please then proposes the next
+version.
+
+The text of a release is `release-notes/<tag>.md`, for example `release-notes/v0.2.0.md`:
 
 - Write for somebody who uses the provider. Begin with what they have to do or to know
   before raising the version, then say what is new and what is fixed, with the number of
@@ -232,6 +264,8 @@ It is not brought up to date with each release.
 
     make test
     make test-upgrade  # after a change to a resource; needs the git tag of the released version
+    make test-release  # after a change to scripts/ or the release workflow
+    make test-publish  # after a change to scripts/ or the release workflow
     make lint
     make vuln        # after a change to go.mod
     make coverage    # rewrites api/coverage.md and the list of unused operations
