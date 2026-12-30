@@ -1,5 +1,5 @@
 # Settings for oapi-codegen, which writes internal/contabo/api.gen.go from
-# contabo-v1.yaml. Run it with `make generate`; paths are relative to the
+# contabo-v1.yaml. Run it with `just generate`; paths are relative to the
 # repository root.
 package: contabo
 output: internal/contabo/api.gen.go

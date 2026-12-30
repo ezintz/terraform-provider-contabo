@@ -316,6 +316,6 @@ func TestEveryOperationOfTheDescriptionIsFound(t *testing.T) {
 		}
 	}
 	if seen != len(operations) {
-		t.Errorf("%d operations in the description, %d in answers.gen.go; run `make generate`", seen, len(operations))
+		t.Errorf("%d operations in the description, %d in answers.gen.go; run `just generate`", seen, len(operations))
 	}
 }

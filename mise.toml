@@ -1,0 +1,9 @@
+[settings]
+lockfile = true # after changing a version here: mise lock
+
+[tools]
+go = "1.27.5" # the same as in go.mod, which the release is built with
+opentofu = "1.13.13" # CI also tests older versions, through MISE_OPENTOFU_VERSION
+golangci-lint = "2.16.0"
+just = "1.60.0"
+jq = "1.8.2"

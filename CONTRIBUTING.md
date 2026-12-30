@@ -115,7 +115,9 @@ promised is reached, and takes its limit from a `timeouts` block
 
 ## Tests
 
-`make test` needs Go, OpenTofu and jq and nothing else. No test may call Contabo.
+[mise](https://mise.jdx.dev) installs the tools at the versions in `mise.toml`, which CI uses too: run
+`mise trust && mise install` once. If your shell does not activate mise, write `mise x -- just test`.
+After changing a version there, run `mise lock`. No test may call Contabo.
 
 Each test starts a stand-in with `fakeapi.New(t)` and runs real configurations
 against it through the installed `tofu`. The stand-in checks every request it
@@ -140,7 +142,7 @@ another area (a server a firewall is put on), any id is accepted.
 The migration guide (`templates/guides/migration.md.tmpl`) shows the files in
 `examples/migration/`, and a test takes the steps of the guide with those files. A
 wrong step there can cost a reader a server, so a step that no test takes does not
-go into the guide. `make test-migration` begins with Contabo's own provider.
+go into the guide. `just test-migration` begins with Contabo's own provider.
 
 A resource's tests cover at least: create with every attribute checked, import,
 a change in place (checking that the id stayed the same), a change that replaces,
@@ -149,7 +151,7 @@ before any call is made. A list data source is tested with
 `fake.MaxPageSize = 2` and more objects than fit on a page.
 
 A resource also needs an entry in `resourceConfigs` (`resource_configs_test.go`)
-that sets every argument it has. `make test-upgrade` creates each of them with the
+that sets every argument it has. `just test-upgrade` creates each of them with the
 released version of the provider and then plans with this code. The plan has to be
 empty and the state unchanged; anything else is what users would see after
 raising the version. An argument with a default is also left out of one entry, and
@@ -166,7 +168,7 @@ of those listed under "Where things go" and is left out when the change is not a
 
 - `feat` and `fix` are for what users of the provider notice: something new, or something
   that was wrong.
-- Everything else is `docs`, `test`, `refactor`, `perf`, `build` (the Makefile, the
+- Everything else is `docs`, `test`, `refactor`, `perf`, `build` (the Justfile, the
   generated client, dependencies), `ci` or `chore`.
 - A change that breaks a configuration or a state that worked has `!` before the colon and
   a last paragraph `BREAKING CHANGE: …` that says what users have to do.
@@ -264,21 +266,21 @@ keeps the answer "not found" for a download for 20 minutes, also after the versi
 listed. (`filterNewReleases` in `src/internal/provider/build.go` of `opentofu/registry`;
 both seen with v0.2.0.)
 
-After the release, set `UPGRADE_FROM` in the Makefile to the new version.
-`make test-upgrade` builds that version from its git tag.
+After the release, set `upgrade_from` in the Justfile to the new version.
+`just test-upgrade` builds that version from its git tag.
 
 `comparison/` holds the comparison with Contabo's own provider at the versions it names.
 It is not brought up to date with each release.
 
 ## Before a commit
 
-    make test
-    make test-upgrade  # after a change to a resource; needs the git tag of the released version
-    make test-release  # after a change to scripts/ or the release workflow
-    make test-publish  # after a change to scripts/ or the release workflow
-    make lint
-    make vuln        # after a change to go.mod
-    make coverage    # rewrites api/coverage.md and the list of unused operations
+    just test
+    just test-upgrade  # after a change to a resource; needs the git tag of the released version
+    just test-release  # after a change to scripts/ or the release workflow
+    just test-publish  # after a change to scripts/ or the release workflow
+    just lint
+    just vuln        # after a change to go.mod
+    just coverage    # rewrites api/coverage.md and the list of unused operations
 
 Comments say what the code cannot: why something is done, or what Contabo does
 that one would not guess. They do not repeat names or signatures. Words are plain

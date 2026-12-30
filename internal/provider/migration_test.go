@@ -45,7 +45,7 @@ func TestMigrationImports(t *testing.T) {
 // TestMigrationFromContabosProvider begins with Contabo's own provider.
 func TestMigrationFromContabosProvider(t *testing.T) {
 	if *migrateFrom == "" {
-		t.Skip("downloads Contabo's provider; run `make test-migration`")
+		t.Skip("downloads Contabo's provider; run `just test-migration`")
 	}
 	fake := fakeapi.New(t)
 	w := newWorkspace(t, fake)

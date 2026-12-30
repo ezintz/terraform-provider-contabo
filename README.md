@@ -162,16 +162,17 @@ no more when they run twice. Two others need care:
 
 ## Develop
 
-Needs Go, OpenTofu and jq, nothing else: no Contabo account, and nothing is ordered.
+[mise](https://mise.jdx.dev) installs the tools (`mise trust && mise install`). No Contabo account is
+needed, and nothing is ordered.
 
-    make test          # every resource against a stand-in for Contabo, through the installed tofu
-    make test-upgrade  # state and configurations of the released version keep working; needs its git tag
-    make lint
-    make vuln          # look for known vulnerabilities in the code that is called
-    make generate      # rewrite the client from api/contabo-v1.yaml
-    make coverage      # rewrite api/coverage.md
-    make docs          # rewrite docs/ from the schema and examples/
-    make update-api    # fetch Contabo's current API description and regenerate
+    just test          # every resource against a stand-in for Contabo, through the installed tofu
+    just test-upgrade  # state and configurations of the released version keep working; needs its git tag
+    just lint
+    just vuln          # look for known vulnerabilities in the code that is called
+    just generate      # rewrite the client from api/contabo-v1.yaml
+    just coverage      # rewrite api/coverage.md
+    just docs          # rewrite docs/ from the schema and examples/
+    just update-api    # fetch Contabo's current API description and regenerate
     go run ./internal/tools/livecheck   # read a real account and report where Contabo's answers differ from its description
 
 How the pieces fit:
@@ -207,7 +208,7 @@ How the pieces fit:
 - A test fails when an operation of the description is called by nothing, and a
   weekly workflow opens an issue when Contabo changes the description.
 
-To try a local build, run `make install` and point OpenTofu at Go's bin directory
+To try a local build, run `just install` and point OpenTofu at Go's bin directory
 in `~/.tofurc`:
 
 ```hcl

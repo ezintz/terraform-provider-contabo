@@ -22,27 +22,34 @@ jobs:
         # The oldest version README.md promises to work with, and the newest
         # patch release of each minor version after it.
         tofu: &tofu-versions ["1.11.0", "1.12.15", "1.13.13"]
+    env:
+      MISE_OPENTOFU_VERSION: ${{ matrix.tofu }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - &mise
+        uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          go-version-file: go.mod
-      # The tests run every configuration through tofu. The wrapper script
-      # this action installs by default is not a binary the test library can
-      # start, so it is switched off.
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+          version: 2026.12.14
+          cache: false
+      - &go-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          tofu_version: ${{ matrix.tofu }}
-          tofu_wrapper: false
-      - run: go build ./...
-      - run: go test ./... -count=1 -timeout 30m # the default, 10 minutes, is about what they take
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ github.job }}-${{ hashFiles('go.sum', 'mise.lock') }}
+      - &right-tofu
+        name: The OpenTofu of this job is the one it names
+        run: test "$(tofu version -json | jq -r .terraform_version)" = "$MISE_OPENTOFU_VERSION"
+      - run: just build
+      - run: just test
       - name: The generated client matches the stored API description
         run: |
-          make generate
+          just generate
           git diff --exit-code -- internal/contabo/api.gen.go
       - name: The documentation matches the schema and the examples
         run: |
-          make docs
+          just docs
           git add --intent-to-add docs
           git diff --exit-code -- docs
 
@@ -53,23 +60,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the released version is built from its tag
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: 1.13.13
-          tofu_wrapper: false
-      - run: make test-upgrade
+      - *mise
+      - *go-cache
+      - run: just test-upgrade
 
   vulnerabilities:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: make vuln
+      - *mise
+      - *go-cache
+      - run: just vuln
 
   # Builds what a tag would release, without signing or publishing it, so that
   # a broken release configuration shows before there is a tag. The newest notes
@@ -100,8 +101,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: make test-release
-      - run: make test-publish
+      - *mise
+      - run: just test-release
+      - run: just test-publish
 
   release-notes:
     runs-on: ubuntu-latest
@@ -119,12 +121,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
-        with:
-          version: v2.16.0
+      - *mise
+      - *go-cache
+      - run: just lint
 
   migration:
     name: migration from Contabo's own provider with OpenTofu ${{ matrix.tofu }}
@@ -133,13 +132,11 @@ jobs:
       fail-fast: false
       matrix:
         tofu: *tofu-versions
+    env:
+      MISE_OPENTOFU_VERSION: ${{ matrix.tofu }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version: ${{ matrix.tofu }}
-          tofu_wrapper: false
-      - run: make test-migration
+      - *mise
+      - *go-cache
+      - *right-tofu
+      - run: just test-migration
