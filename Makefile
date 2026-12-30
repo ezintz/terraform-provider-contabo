@@ -64,6 +64,10 @@ install:
 # which is downloaded. `make test` does the same without that beginning.
 MIGRATE_FROM = 0.1.44
 
-.PHONY: test-migration
+.PHONY: test-migration test-release
 test-migration:
 	go test ./internal/provider -run TestMigrationFromContabosProvider -count=1 -migrate-from $(MIGRATE_FROM)
+
+# Tests the release scripts with throwaway keys and a local repository.
+test-release:
+	scripts/test-release.sh
