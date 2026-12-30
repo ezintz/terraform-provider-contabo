@@ -1,0 +1,78 @@
+name: Build
+
+# Builds and attests a release. Both are in this reusable workflow, apart from the workflow that calls
+# it, because SLSA Build Level 3 asks for that. Its path is part of every attestation: people name it
+# in "--signer-workflow", so it must not be renamed.
+on:
+  workflow_call:
+    outputs:
+      checksums:
+        description: The content of the SHA256SUMS file
+        value: ${{ jobs.goreleaser.outputs.checksums }}
+
+permissions: {}
+
+jobs:
+  # Runs code of this project and its dependencies, so it must not be able to sign anything.
+  goreleaser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # to create the draft
+    outputs:
+      checksums: ${{ steps.result.outputs.checksums }}
+    steps:
+      # The caller checks this too, but this job can also be repeated alone.
+      - name: Never build a published version again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .tag_name 2>&1); then
+            echo "::error::$GITHUB_REF_NAME is already published"
+            exit 1
+          fi
+          grep -q 'HTTP 404' <<<"$out" || { echo "::error::Cannot tell whether it is published: $out"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A cache written by another run could smuggle altered build output
+          # into the published binaries.
+          cache: false
+
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: v2.20.7
+          args: release --clean --release-notes=release-notes/${{ github.ref_name }}.md
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Hand over what was built
+        id: result
+        run: |
+          {
+            echo 'checksums<<END_OF_FILE'
+            cat "dist/terraform-provider-contabo_${GITHUB_REF_NAME#v}_SHA256SUMS"
+            echo END_OF_FILE
+          } >> "$GITHUB_OUTPUT"
+
+  # Can sign, so it runs no code of this project and takes only digests from the build.
+  attest-files:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - env:
+          CHECKSUMS: ${{ needs.goreleaser.outputs.checksums }}
+        run: printf '%s\n' "$CHECKSUMS" > "$RUNNER_TEMP/checksums.txt"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/checksums.txt

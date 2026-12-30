@@ -39,18 +39,14 @@ checksum:
     - glob: registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
 
-signs:
-  - artifacts: checksum
-    args:
-      - "--batch"
-      - "--local-user"
-      - "{{ .Env.GPG_FINGERPRINT }}"
-      - "--output"
-      - "${signature}"
-      - "--detach-sign"
-      - "${artifact}"
+# Checksums are signed in release.yml, because the build runs project code
+# and must not be able to sign.
 
 release:
+  # Published by release.yml once everything is signed and verified:
+  # an immutable release takes no more files.
+  draft: true
+  replace_existing_draft: true
   extra_files:
     - glob: registry-manifest.json
       name_template: "{{ .ProjectName }}_{{ .Version }}_manifest.json"
