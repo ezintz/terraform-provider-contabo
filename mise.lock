@@ -222,3 +222,97 @@ checksum = "sha256:673b2b4ceb26ed53a72ff12f66deba083d0f67f6acedd37974111a4437217
 checksum_source = "mise-versions"
 url = "https://github.com/opentofu/opentofu/releases/download/v1.13.13/tofu_1.13.13_windows_amd64.tar.gz"
 url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922257110"
+
+[[tools.opentofu]]
+version = "1.12.15"
+backend = "aqua:opentofu/opentofu"
+specifiers = ["1.12.15"]
+
+[tools.opentofu."platforms.linux-arm64"]
+checksum = "sha256:4f96bf23265bcb36d15cd63a19a21e6f73cabc487c6aa6c4f4c7d0f9fb091f86"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922206431"
+
+[tools.opentofu."platforms.linux-arm64-musl"]
+checksum = "sha256:4f96bf23265bcb36d15cd63a19a21e6f73cabc487c6aa6c4f4c7d0f9fb091f86"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922206431"
+
+[tools.opentofu."platforms.linux-x64"]
+checksum = "sha256:0bf73249670056ba4949b8b0edcfe8d8a4c8516d83baafa889584ad07e8b194e"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922205495"
+
+[tools.opentofu."platforms.linux-x64-musl"]
+checksum = "sha256:0bf73249670056ba4949b8b0edcfe8d8a4c8516d83baafa889584ad07e8b194e"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922205495"
+
+[tools.opentofu."platforms.macos-arm64"]
+checksum = "sha256:ce2c585ec5030af264ad6c88298cb7c8b21a33ca4e51c02b39943864c9c9cef7"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922203818"
+
+[tools.opentofu."platforms.macos-x64"]
+checksum = "sha256:2027f9cd2fd51572981ff92b2a4049845d65eb4a9c5bb7c55dfc7a9040733d40"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922203815"
+
+[tools.opentofu."platforms.windows-x64"]
+checksum = "sha256:6b40b476c98309eac11cf143c4da393acaa8158f9203d35edb54bb7db466c792"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.12.15/tofu_1.12.15_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/922207769"
+
+[[tools.opentofu]]
+version = "1.11.0"
+backend = "aqua:opentofu/opentofu"
+specifiers = ["1.11.0"]
+
+[tools.opentofu."platforms.linux-arm64"]
+checksum = "sha256:cd0b275699416f1417fed4d2911e557eef78126a545fcfc0cb5eee68fe192524"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507571"
+
+[tools.opentofu."platforms.linux-arm64-musl"]
+checksum = "sha256:cd0b275699416f1417fed4d2911e557eef78126a545fcfc0cb5eee68fe192524"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507571"
+
+[tools.opentofu."platforms.linux-x64"]
+checksum = "sha256:2463ce749bbe7396e7a384918e1065aeda54317e3fec8db07c2bddee8f714c61"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507572"
+
+[tools.opentofu."platforms.linux-x64-musl"]
+checksum = "sha256:2463ce749bbe7396e7a384918e1065aeda54317e3fec8db07c2bddee8f714c61"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507572"
+
+[tools.opentofu."platforms.macos-arm64"]
+checksum = "sha256:77510368fb2906d3bf7161ef3584fc3f86d75f4173705fb945ac5480b3427a35"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507595"
+
+[tools.opentofu."platforms.macos-x64"]
+checksum = "sha256:47d90af87179e0b168de3dfce39d8eddfdc0d413529c9b5fce4289f6b803d508"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507577"
+
+[tools.opentofu."platforms.windows-x64"]
+checksum = "sha256:264730d09ec5ca99fda4e752d86cfdac20f6df5531624db10c73540d0e536bda"
+checksum_source = "mise-versions"
+url = "https://github.com/opentofu/opentofu/releases/download/v1.11.0/tofu_1.11.0_windows_amd64.tar.gz"
+url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/326507579"

@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # The oldest version README.md promises to work with, and the newest
-        # patch release of each minor version after it.
+        # patch release of each minor version after it. The same as in mise.toml.
         tofu: &tofu-versions ["1.11.0", "1.12.15", "1.13.13"]
     env:
       MISE_OPENTOFU_VERSION: ${{ matrix.tofu }}
