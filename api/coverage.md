@@ -1,6 +1,6 @@
 # Which object calls which operation
 
-Written by `make coverage` from Contabo's API description and the provider's source; do not edit.
+Written by `just coverage` from Contabo's API description and the provider's source; do not edit.
 Each operation is followed by the files in `internal/provider` that call it, which are named after the
 resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ephemeral`) they hold.
 

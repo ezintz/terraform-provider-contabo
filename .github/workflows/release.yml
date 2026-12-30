@@ -1,59 +1,212 @@
 name: Release
 
-# Pushing a tag such as v0.2.0 looks for its text, release-notes/v0.2.0.md, and
-# runs all of CI on the tagged commit. Only if that
-# passes, it builds the plugin for every platform, signs the checksum file and
-# publishes a GitHub release. The OpenTofu registry reads releases from there by
-# itself; nothing is uploaded to it.
-#
-# Needs two secrets, in the repository or in its environment "release":
-# GPG_PRIVATE_KEY (the armoured private key whose public half the registry has)
-# and GPG_PASSPHRASE.
-
+# Needs the variable RELEASE_SIGNING_KEY (the public SSH key that signs tags) and, in the
+# environment "release", the secrets GPG_PRIVATE_KEY (the armoured private key whose public half
+# the OpenTofu registry has) and GPG_PASSPHRASE. The registry reads releases from GitHub by itself.
 on:
   push:
-    tags: ["v*"]
+    tags: v*
 
 permissions:
   contents: read
 
+# A release is a draft until everything is verified. After publication its files and its tag cannot change.
+# A repeated run builds a new draft before publication, and afterwards only verifies it and finishes what is missing.
 jobs:
-  notes:
+
+  tag:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # to find the release pull request
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+      pull-request: ${{ steps.check.outputs.pull-request }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |
-          if ! grep -q '[^[:space:]]' "release-notes/$GITHUB_REF_NAME.md"; then
-            echo "::error::release-notes/$GITHUB_REF_NAME.md is missing or empty in the tagged commit. Delete the tag, merge the notes to main and tag that commit."
+        with:
+          persist-credentials: false
+
+      - name: Accept only the signed tag of a merged release pull request
+        id: check
+        env:
+          RELEASE_SIGNING_KEY: ${{ vars.RELEASE_SIGNING_KEY }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF_TYPE" = tag ] || fail "$GITHUB_REF is not a tag"
+          scripts/check-tag.sh "$GITHUB_REF_NAME" "$GITHUB_SHA"
+          version=$(jq -er '."."' .release-please-manifest.json)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || fail "The manifest says $version"
+          notes="release-notes/$GITHUB_REF_NAME.md"
+          [ -f "$notes" ] && [ -n "$(tr -d '[:space:]' < "$notes")" ] || fail "$notes is missing or empty"
+          number=$(scripts/release-pr.sh "$GITHUB_SHA")
+          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object.sha)
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$object" --jq .verification.verified)
+          [ "$verified" = true ] || fail "GitHub does not show $GITHUB_REF_NAME as verified"
+          echo "pull-request=$number" >> "$GITHUB_OUTPUT"
+
+      # A repeated run must not build a published version again, only finish what is missing.
+      - name: See whether the version is published
+        id: release
+        run: |
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .draft 2>&1); then
+            [ "$out" = false ] || { echo "::error::Unexpected answer: $out"; exit 1; }
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' <<<"$out"; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Cannot tell whether $GITHUB_REF_NAME is published: $out"
             exit 1
           fi
 
-  verify:
-    needs: notes
+  test:
+    needs: tag
+    if: needs.tag.outputs.published == 'false'
     uses: ./.github/workflows/ci.yml
 
-  release:
-    needs: verify
-    runs-on: ubuntu-latest
-    environment: release
+  build:
+    needs: test
+    uses: ./.github/workflows/build.yml
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+
+  # Runs no code of this project, because it can sign.
+  sign-checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: {name: release, deployment: false}
+    timeout-minutes: 5
+    permissions:
+      contents: write # to add the signature to the draft
+    steps:
+      - name: Sign checksums and add the signature to the draft
+        env:
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$GPG_PRIVATE_KEY" ] || { echo "::error::GPG_PRIVATE_KEY secret is empty"; exit 1; }
+          sums="$RUNNER_TEMP/terraform-provider-contabo_${GITHUB_REF_NAME#v}_SHA256SUMS"
+          sig="$sums.sig"
+          printf '%s\n' "$CHECKSUMS" > "$sums"
+          GNUPGHOME=$(mktemp -d)
+          chmod 700 "$GNUPGHOME"
+          export GNUPGHOME
+          gpg --batch --import <<<"$GPG_PRIVATE_KEY"
+          gpg --batch --pinentry-mode loopback --passphrase-fd 3 --detach-sign --output "$sig" "$sums" 3<<<"${GPG_PASSPHRASE:-}"
+          gh release upload "$GITHUB_REF_NAME" "$sig" --clobber --repo "$GITHUB_REPOSITORY"
+
+  # Also when an earlier attempt published the version and the jobs before this one were skipped: that
+  # attempt may have failed because of what it published.
+  verify:
+    needs: [tag, build, sign-checksums]
+    if: ${{ !cancelled() && needs.tag.result == 'success' && (needs.tag.outputs.published == 'true' || needs.sign-checksums.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # GitHub shows drafts only to those who may change them
+      attestations: read
+    outputs:
+      files: ${{ steps.verify.outputs.files }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # goreleaser looks for the tag before this one
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: crazy-max/ghaction-import-gpg@a5df6135843fedd691afbe38f541d68ee155b7fb # v7.1.0
-        id: gpg
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PASSPHRASE }}
-      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: v2.20.7
-          args: release --clean --release-notes=release-notes/${{ github.ref_name }}.md
+          persist-credentials: false
+
+      - name: Verify the files
+        id: verify
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GPG_FINGERPRINT: ${{ steps.gpg.outputs.fingerprint }}
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          mkdir "$RUNNER_TEMP/release" && cd "$RUNNER_TEMP/release"
+          files=$("$GITHUB_WORKSPACE/scripts/verify-release.sh" "$GITHUB_REF_NAME")
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [tag, verify]
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: {group: latest, queue: max} # two at once could both think they are the newest
+    permissions:
+      contents: write
+      pull-requests: read # to see whether the version was given up
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Publish the verified draft, unless an earlier attempt did
+        env:
+          VERIFIED: ${{ needs.verify.outputs.files }}
+          PULL_REQUEST: ${{ needs.tag.outputs.pull-request }}
+        run: |
+          newest=$(scripts/newest.sh "$GITHUB_REF_NAME")
+          unchanged() {
+            files=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"')
+            [ "$(LC_ALL=C sort <<<"$files" | sha256sum | cut -d' ' -f1)" = "$VERIFIED" ] ||
+              { echo "::error::The files are not the ones that were verified"; exit 1; }
+          }
+          unchanged
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)
+          if [ "$draft" = true ]; then
+            # "finish" sets this label after publication, so on a draft it means that the version was given up.
+            labels=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PULL_REQUEST/labels" --jq '.[].name')
+            if grep -qx 'autorelease: tagged' <<<"$labels"; then
+              echo "::error::$GITHUB_REF_NAME was given up: pull request $PULL_REQUEST has the label \"autorelease: tagged\""
+              exit 1
+            fi
+            gh release edit "$GITHUB_REF_NAME" --draft=false --tag "$GITHUB_REF_NAME" --verify-tag --latest="$newest"
+            unchanged # GitHub cannot compare and publish in one step
+          fi
+
+      - name: See that nobody can change it
+        run: |
+          state=$(gh release view "$GITHUB_REF_NAME" --json isDraft,isImmutable --jq '"\(.isDraft) \(.isImmutable)"')
+          [ "$state" = 'false true' ] || { echo "::error::Not published, or not immutable: $state"; exit 1; }
+
+  # Release Please proposes nothing new while the merged pull request is "pending".
+  finish:
+    needs: [tag, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Mark the pull request as released
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: repos/${{ github.repository }}/issues/${{ needs.tag.outputs.pull-request }}/labels
+        run: |
+          gh api "$LABELS" -f 'labels[]=autorelease: tagged' --silent
+          names=$(gh api "$LABELS" --jq '.[].name')
+          if grep -qx 'autorelease: pending' <<<"$names"; then
+            gh api -X DELETE "$LABELS/autorelease:%20pending" --silent
+          fi
+
+  # For the commits that were merged in the meantime.
+  propose:
+    needs: finish
+    if: ${{ !cancelled() && needs.finish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: release-please # shared with release-please.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          target-branch: main

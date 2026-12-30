@@ -59,7 +59,7 @@ func TestEveryOperationIsUsed(t *testing.T) {
 
 	var report strings.Builder
 	report.WriteString("# Which object calls which operation\n\n" +
-		"Written by `make coverage` from Contabo's API description and the provider's source; do not edit.\n" +
+		"Written by `just coverage` from Contabo's API description and the provider's source; do not edit.\n" +
 		"Each operation is followed by the files in `internal/provider` that call it, which are named after the\n" +
 		"resource (`_resource`), data source (`_data_source`) or ephemeral resource (`_ephemeral`) they hold.\n")
 	var uncovered []string
@@ -108,10 +108,10 @@ func TestEveryOperationIsUsed(t *testing.T) {
 		delete(listed, id)
 	}
 	for id := range listed {
-		t.Errorf("operation %s is used now but still listed in %s. Run `make coverage`.", id, uncoveredFile)
+		t.Errorf("operation %s is used now but still listed in %s. Run `just coverage`.", id, uncoveredFile)
 	}
 	if current, _ := os.ReadFile(coverageFile); !t.Failed() && string(current) != report.String() {
-		t.Errorf("%s is out of date. Run `make coverage`.", coverageFile)
+		t.Errorf("%s is out of date. Run `just coverage`.", coverageFile)
 	}
 }
 

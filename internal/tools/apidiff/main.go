@@ -53,7 +53,7 @@ func main() {
 
 	fmt.Println("The description at https://api.contabo.com/api-v1.yaml differs from `api/contabo-v1.yaml`, which the client was generated from.")
 	fmt.Println()
-	fmt.Println("Run `make update-api`, then give every added operation a resource or data source and adjust the objects that call a changed one. `make test` names the operations nothing calls yet.")
+	fmt.Println("Run `just update-api`, then give every added operation a resource or data source and adjust the objects that call a changed one. `just test` names the operations nothing calls yet.")
 	for _, section := range []struct {
 		title string
 		names []string

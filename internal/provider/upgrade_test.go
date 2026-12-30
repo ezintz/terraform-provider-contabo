@@ -73,7 +73,7 @@ func buildRelease(t *testing.T, version string) string {
 // to be planned as it was before.
 func TestUpgradeFromARelease(t *testing.T) {
 	if *upgradeFrom == "" {
-		t.Skip("needs the git tag of a release; run `make test-upgrade`")
+		t.Skip("needs the git tag of a release; run `just test-upgrade`")
 	}
 	t.Setenv("TF_CLI_CONFIG_FILE", settingsForMirror(t, buildRelease(t, *upgradeFrom)))
 	released := map[string]resource.ExternalProvider{

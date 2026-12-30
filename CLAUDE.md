@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 An OpenTofu provider for Contabo's API (servers, network, DNS, domains, object storage, users). It is
 built and tested for OpenTofu 1.11 and later only: write `tofu` and "OpenTofu", never Terraform, in docs,
-messages and examples (`make docs` fails when a generated page sends readers to Terraform).
+messages and examples (`just docs` fails when a generated page sends readers to Terraform).
 
 The conventions for resources, names, secrets, commands, tests, commit messages and versions are in CONTRIBUTING.md, loaded here:
 
@@ -12,20 +12,22 @@ The conventions for resources, names, secrets, commands, tests, commit messages 
 
 ## Commands
 
-Needs Go, `tofu` on the PATH (the provider tests exit without it), jq, golangci-lint, and python3 for
-`make docs`.
+The tools come from `mise.toml` (`mise trust && mise install` once); `just docs` also needs python3. In a shell
+without mise activated, write `mise x -- just test`. The provider tests exit without `tofu` on the PATH.
 
     go test ./internal/provider -run 'TestTagResource$' -count=1   # one test
-    make test          # everything; about ten minutes, because the provider tests run one after another
-    make lint
-    make generate      # internal/contabo/*.gen.go, after api/corrections.go or api/oapi-codegen.yaml changed
-    make coverage      # api/coverage.md, after a client call was added, removed or moved to another file
-    make docs          # docs/, after a schema, a description or examples/ changed
-    make install       # a local build for tofu to use; README.md has the dev_overrides block for ~/.tofurc
+    just test          # everything; about ten minutes, because the provider tests run one after another
+    just lint
+    just generate      # internal/contabo/*.gen.go, after api/corrections.go or api/oapi-codegen.yaml changed
+    just coverage      # api/coverage.md, after a client call was added, removed or moved to another file
+    just docs          # docs/, after a schema, a description or examples/ changed
+    just install       # a local build for tofu to use; README.md has the dev_overrides block for ~/.tofurc
+    just test-release  # release script checks, after a change to scripts/ or the release workflow
+    just test-publish  # publish script checks, after a change to scripts/ or the release workflow
 
-CI fails when `api.gen.go` or `docs/` differ from what `make generate` and `make docs` write. Never edit
+CI fails when `api.gen.go` or `docs/` differ from what `just generate` and `just docs` write. Never edit
 `*.gen.go`, `docs/`, `api/coverage.md` or `internal/provider/testdata/uncovered.txt` by hand. A new object
-needs its example in `examples/` (`resources/contabo_tag/` shows the files) before `make docs`.
+needs its example in `examples/` (`resources/contabo_tag/` shows the files) before `just docs`.
 
 The provider tests can be split over processes, since each has its own stand-in and its own temporary
 `HOME`. This runs all of them in five to six minutes on 8 cores:
@@ -42,20 +44,20 @@ Do not use `t.Parallel()` instead: tests change process-wide state such as envir
 
 Contabo's API description drives everything:
 
-1. `api/contabo-v1.yaml` is the description exactly as Contabo publishes it. Never edit it; `make update-api`
+1. `api/contabo-v1.yaml` is the description exactly as Contabo publishes it. Never edit it; `just update-api`
    replaces it.
 2. `api/corrections.go` lists, by schema and field, where the real API was seen to answer differently.
    `api.Corrected()` applies the list and fails when a correction no longer fits, so that one Contabo has
    made itself gets deleted.
-3. The corrected description is used twice: `make generate` writes the client from it, and
+3. The corrected description is used twice: `just generate` writes the client from it, and
    `internal/fakeapi` checks every request and every answer against it during tests.
 4. `TestEveryOperationIsUsed` parses the source of `internal/provider` for calls to `…WithResponse` methods
    and fails when an operation of the description is called by nothing. A new operation therefore needs a
-   resource, data source or ephemeral resource, not an entry in `uncovered.txt`. `make coverage` writes that
+   resource, data source or ephemeral resource, not an entry in `uncovered.txt`. `just coverage` writes that
    entry without complaint and the test then passes, so after running it check that `uncovered.txt` is still
    empty.
 
-A wrong field in Contabo's answers is thus fixed in `corrections.go` followed by `make generate`, not by
+A wrong field in Contabo's answers is thus fixed in `corrections.go` followed by `just generate`, not by
 special handling in a resource or in the stand-in.
 
 `internal/contabo/client.go` wraps the generated client in a transport that logs in, sets the request and
@@ -86,5 +88,8 @@ the real account, where creating a server, object storage, private network or do
 
 README.md says which objects have been tried on the real API. Update that when it changes.
 
-Pushing a tag that starts with `v` publishes a signed release, which the OpenTofu registry picks up. Its text,
-`release-notes/<tag>.md`, has to be on `main` before.
+A release starts from the signed tag made by `scripts/sign-release` after the release
+pull request was merged; only the maintainer runs it. `release-notes/<tag>.md` has to be
+on `main` before that merge. The job that builds cannot sign, and the job that holds the
+GPG key runs no code of this project — keep it so. `.github/workflows/build.yml` must keep
+its name because attestations contain its path.
