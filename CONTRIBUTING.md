@@ -193,7 +193,10 @@ when an updated dependency closes a vulnerability in the plugin: that counts as 
 ## A release
 
 Release Please reads the commits on `main`, so pull request titles and commit messages
-decide the version. Only the maintainer releases:
+decide the version. Merge pull requests with "Rebase and merge", which gives the
+commits a new date. Release Please takes the commits in the order of their dates, so
+with a merge commit a change that was committed before the last release and merged after
+it would be left out, even a breaking one. Only the maintainer releases:
 
 1. Release Please keeps a pull request open with the next version and `CHANGELOG.md`.
 2. Write `release-notes/<tag>.md` for that version and merge it to `main` in its own pull
@@ -205,7 +208,8 @@ decide the version. Only the maintainer releases:
    merge otherwise.
 4. Run `scripts/sign-release` from an up-to-date `main`. It checks the settings of the
    repository, shows the version and commit, signs the tag with the SSH release key and
-   pushes it. CI refuses a tag made in any other way.
+   pushes it. CI refuses a tag made in any other way, but a tag on a commit from before
+   this workflow would start the old one, which does not check, so never tag by hand.
 5. The workflow "Release" runs all of CI, builds a draft, attests the files, signs the
    checksum file with the GPG key, verifies everything and publishes it last. If it fails,
    repeat the failed jobs; a published version is never built again.
@@ -213,7 +217,9 @@ decide the version. Only the maintainer releases:
 `scripts/sign-release` refuses until the repository is set up for this: immutable
 releases are on, a rule lets only administrators create `v*` tags, another one forbids
 everybody to change or delete them, and the variable `RELEASE_SIGNING_KEY` holds the
-public key, which is also a signing key of the maintainer on GitHub. GitHub Actions must
+public key, which is also a signing key of the maintainer on GitHub. It also refuses
+when the environment `release` is open to anything but `v*` tags or when a `GPG_`
+secret exists in the repository itself. GitHub Actions must
 also be allowed to create pull requests.
 
 The environment `release`, which only `v*` tags can use, holds `GPG_PRIVATE_KEY` and
@@ -225,7 +231,11 @@ OpenTofu registry has. When the key changes, change both.
 is still active and wait until it has stopped. Then replace the label
 `autorelease: pending` of its merged pull request with `autorelease: tagged`, delete the
 draft release if there is one, and merge the fix. Release Please then proposes the next
-version.
+version. If the version never got a tag (merged without notes), Release Please does not
+find where it ended and would count all old commits again. Then the pull request with
+the fix also sets `last-release-sha` in `release-please-config.json` to the commit of
+the merged release pull request, and it is removed again after the next release, because
+it overrides the normal search.
 
 The text of a release is `release-notes/<tag>.md`, for example `release-notes/v0.2.0.md`:
 
